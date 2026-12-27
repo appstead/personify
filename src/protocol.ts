@@ -57,7 +57,7 @@ export interface ImportPreview {
 export type HostMessage =
   | { type: 'init'; tab: Tab | null; platform: string; catalog: { areas: readonly Area[]; languages: readonly Language[] } }
   | { type: 'focusTab'; tab: Tab }
-  | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState; overrides: Overrides; customizedThemes: readonly CustomizedTheme[] }
+  | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState; overrides: Overrides; customizedThemes: readonly CustomizedTheme[]; /** The color of this workspace; null when it has none. */ projectColor: string | null }
   | { type: 'themes'; list: readonly ThemeInfo[] }
   | { type: 'copyPreview'; preview: CopyPreview }
   | ({ type: 'keybindings' } & KeybindingsState)
@@ -88,6 +88,8 @@ export type ClientMessage =
   | { type: 'copyPreview'; from: string | null; to: string | null }
   | { type: 'copyTheme'; from: string | null; to: string | null; move: boolean }
   | { type: 'clearTheme'; theme: string | null }
+  /** Always written to the workspace; null takes the color away. */
+  | { type: 'projectColor'; color: string | null }
   | { type: 'kb'; edit: KeybindingEdit }
   | { type: 'kbRefresh' }
   /** Edit the keybindings.json of this VS Code profile from now on. */
@@ -219,6 +221,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { type: 'copyPreview', from: str(raw.from) || null, to: str(raw.to) || null };
     case 'copyTheme':
       return { type: 'copyTheme', from: str(raw.from) || null, to: str(raw.to) || null, move: raw.move === true };
+    case 'projectColor':
+      return { type: 'projectColor', color: str(raw.color) || null };
     case 'clearTheme':
       return { type: 'clearTheme', theme: str(raw.theme) || null };
     case 'undo':

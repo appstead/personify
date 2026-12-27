@@ -60,6 +60,8 @@ interface State {
   /** Installed color themes. */
   themes: readonly ThemeInfo[];
   customizedThemes: readonly CustomizedTheme[];
+  /** The color of this workspace; null when it has none. */
+  projectColor: string | null;
   /** The active theme's colors for each catalog token; null until the host sends them. */
   themeSyntax: { theme: string; items: Readonly<Record<string, TokenStyle>>; problem: ThemeProblem } | null;
   /** What Undo would undo; null when there is nothing. */
@@ -93,6 +95,7 @@ export const S: State = {
   setups: [],
   themes: [],
   customizedThemes: [],
+  projectColor: null,
   themeSyntax: null,
   undo: null,
   sessionStart: 0,

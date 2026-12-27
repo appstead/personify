@@ -9,6 +9,7 @@ import { errorMessage } from './core/json';
 import { countLabel, settingLabel, tokenLabel } from './core/labels';
 import { importShortcuts, importedEntry } from './core/importShortcuts';
 import { diffProfile, parseProfile, profileFile, systemOf } from './core/profile';
+import { currentProjectColor, projectColorChanges } from './core/projectColor';
 import { setupInfo } from './core/setups';
 import { snapshotInfo } from './core/snapshots';
 import { customizationRules, itemStyles } from './core/themeSyntax';
@@ -28,6 +29,9 @@ const PREFS_KEY = 'personify.prefs';
 // What the theme's syntax colors depend on.
 const THEME_KEYS = [...THEME_NAME_KEYS, 'editor.tokenColorCustomizations', SEMANTIC_ENABLED];
 const WATCHED_KEYS = ['workbench.colorCustomizations', 'editor.tokenColorCustomizations', 'editor.semanticTokenColorCustomizations', ...THEME_NAME_KEYS, SEMANTIC_ENABLED, ...catalog.SETTING_KEYS];
+
+/** Where a project's color is written, whatever Save to says. */
+const PROJECT: Target = { scope: 'workspace', theme: null };
 
 type ImportChoice = Pick<Extract<ClientMessage, { type: 'importApply' }>, 'replace' | 'shortcuts' | 'convert'>;
 
@@ -194,6 +198,7 @@ export class PersonifyPanel {
       syntax: this.customizations.syntaxState(target),
       overrides: this.customizations.overrides(target, activeTheme()),
       customizedThemes: this.customizations.customizedThemes(target.scope),
+      projectColor: currentProjectColor(this.customizations.appearanceState(PROJECT).colors),
     });
   }
 
@@ -294,6 +299,12 @@ export class PersonifyPanel {
           await this.customizations.copyColors(from, to);
           if (msg.move) await this.customizations.clearColors(from);
         });
+        return this.toastWithUndo(label);
+      }
+      case 'projectColor': {
+        const label = msg.color ? `Project color ${msg.color}` : 'Project color removed';
+        const { colors } = this.customizations.appearanceState(PROJECT);
+        await this.edit({ label }, () => this.customizations.setColors(PROJECT, projectColorChanges(colors, msg.color)));
         return this.toastWithUndo(label);
       }
       case 'clearTheme': {

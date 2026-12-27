@@ -507,6 +507,8 @@ kbd {
 .palette-uses { display: flex; flex-wrap: wrap; gap: 6px; }
 /* The browser's own arrow would cover the last digits. */
 .hex::-webkit-calendar-picker-indicator { display: none !important; }
+.project-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 16px 10px; }
+#project-color.off .project-row { opacity: 0.45; pointer-events: none; }
 .setup-tip { padding: 10px 16px 14px; }
 .setup-card { padding: 8px 4px 14px; }
 .setup-card > h3 { font-size: 14px; padding-bottom: 2px; }

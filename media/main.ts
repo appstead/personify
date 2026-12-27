@@ -11,6 +11,7 @@ import { renderPalette, wirePalette } from './palette.js';
 import { PREVIEWS, PV_PROPS, themeVar } from './previews.js';
 import { renderSetup, renderSetups, renderSnapshots, wireProfiles } from './profiles.js';
 import type { SetupCounts } from './profiles.js';
+import { handleProjectColor, projectColorHtml, syncProjectColor } from './projectColor.js';
 import { searchFieldHtml, wireSearch } from './search.js';
 import type { Place } from './search.js';
 import { S, TABS, cancelPending, flushPending, isMac, openSettings, persist, queueSend, send, toTab } from './state.js';
@@ -454,6 +455,7 @@ function renderAppearance(): void {
       </div>
       <div class="appearance-layout">
         <div class="settings-col">
+          ${area.id === 'window' ? projectColorHtml() : ''}
           ${area.groups.map((g, i) => `<section class="card" data-group="${i}"><h3>${esc(g.title)}<small data-group-count></small></h3><div class="rows">${g.items.map(appearanceRow).join('')}</div></section>`).join('')}
           <div class="empty-state hidden">Nothing matches this filter.</div>
         </div>
@@ -517,7 +519,8 @@ function syncAppearance(): void {
       $('[data-val=""]', seg).textContent = `Default (${shown ? 'on' : 'off'})`;
     }
   }
-  for (const card of $$('#tab-appearance .settings-col .card')) {
+  syncProjectColor();
+  for (const card of $$('#tab-appearance .settings-col .card[data-group]')) {
     const rows = $$('.row', card);
     const n = rows.filter((r) => r.classList.contains('modified')).length;
     $('[data-group-count]', card).textContent = n ? `${n} of ${rows.length} changed` : String(rows.length);
@@ -567,7 +570,7 @@ function wireAppearance(): void {
   const root = $('#tab-appearance');
   const onColor = (ctl: HTMLElement, value: string | null): void => setColor(ctl.closest<HTMLElement>('.row')?.dataset.key ?? '', value);
   const onInput = (e: Event): void => {
-    if (handleColorEvent(e, onColor)) return;
+    if (handleProjectColor(e) || handleColorEvent(e, onColor)) return;
     const t = e.target;
     if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement)) return;
     if (t.dataset.filter) {
@@ -607,6 +610,7 @@ function wireAppearance(): void {
   root.addEventListener('click', (e) => {
     const t = targetOf(e);
     if (!t) return;
+    if (handleProjectColor(e)) return;
     const jump = t.closest<HTMLElement>('[data-jump]');
     if (jump) {
       $opt(`#tab-appearance .card[data-group="${jump.dataset.jump ?? ''}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -672,7 +676,7 @@ function applyFilter(tab: FilterTab): void {
   const root = $(`#tab-${tab}`);
   const q = S.filters[tab].trim().toLowerCase();
   let visible = 0;
-  for (const card of $$('.card', root).filter((c) => !c.classList.contains('changes-card'))) {
+  for (const card of $$('.card', root).filter((c) => !c.matches('.changes-card, #project-color'))) {
     let any = false;
     for (const row of $$('[data-search]', card)) {
       const show = !q || (row.dataset.search ?? '').includes(q);
@@ -1256,6 +1260,7 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       S.syntax = msg.syntax;
       S.overrides = msg.overrides;
       S.customizedThemes = msg.customizedThemes;
+      S.projectColor = msg.projectColor;
       renderThemeColors();
       const customBefore = S.custom.map((c) => c.id).join();
       mergeCustom(msg.syntax.custom);
