@@ -5,6 +5,7 @@ import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorCont
 import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
 import { computeKb, kbView, renderKbFile, renderKbRows, wireHotkeys } from './hotkeys.js';
+import { openImportDialog } from './importDialog.js';
 import { S, TABS, cancelPending, flushPending, isMac, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
 
@@ -1420,65 +1421,6 @@ function openResetDialog(): void {
       if (action === 'reset') send({ type: 'resetAll' });
     },
   });
-}
-
-function openImportDialog(preview: ImportPreview): void {
-  let replace = false;
-  let applied = false;
-  const icon: Record<string, string> = { added: '+', changed: '~', removed: '−' };
-  const listHtml = (diff: ProfileDiff): string => {
-    const shown = diff.entries.slice(0, 12);
-    const rows = shown
-      .map((e) => `<div class="diff-row ${e.kind}"><i>${icon[e.kind] ?? ''}</i><span class="diff-label">${esc(e.label)}</span><span class="diff-value">${e.from === null ? '' : `<code>${esc(e.from)}</code>`}${e.from !== null && e.to !== null ? ' → ' : ''}${e.to === null ? '' : `<code>${esc(e.to)}</code>`}</span></div>`)
-      .join('');
-    const more = diff.entries.length - shown.length;
-    return `${rows}${more > 0 ? `<div class="diff-row muted"><i></i>and ${more} more</div>` : ''}${diff.same ? `<div class="diff-row same"><i>=</i>${diff.same} item${diff.same === 1 ? '' : 's'} already match</div>` : ''}${!diff.entries.length && !diff.same ? '<div class="diff-row muted">The file has no colors, fonts or syntax rules.</div>' : ''}`;
-  };
-  const summary = (diff: ProfileDiff): string => {
-    const by = (k: string): number => diff.entries.filter((e) => e.kind === k).length;
-    return `${by('added')} added · ${by('changed')} changed · ${by('removed')} removed`;
-  };
-  const kb = preview.keybindingCount
-    ? `<label class="check dlg-kb"><input type="checkbox" id="imp-kb"> Also add the file's ${preview.keybindingCount} shortcut${preview.keybindingCount === 1 ? '' : 's'} that are missing</label>
-       <details class="dlg-kb-list"><summary>Show them</summary><pre>${preview.keybindings.map(esc).join('\n')}${preview.keybindingCount > preview.keybindings.length ? `\n…and ${preview.keybindingCount - preview.keybindings.length} more` : ''}</pre></details>
-       <div class="dlg-note warn">A shortcut can run any command. Add them only from a file you trust.</div>`
-    : '';
-  const dialog = openDialog({
-    title: `Import ${preview.file}`,
-    body: `<div class="dlg-mode"><span class="muted">How</span><div class="seg" id="imp-mode"><button data-mode="merge" class="active">Merge with mine</button><button data-mode="replace">Replace mine</button></div></div>
-      <div class="dlg-sub">What changes</div>
-      <div class="diff-list" id="imp-list"></div>
-      <div class="dlg-summary"><b id="imp-summary"></b><span class="muted">A snapshot of your current setup is taken first.</span></div>
-      ${kb}
-      <div class="modal-actions"><button class="btn secondary" data-d="cancel">Cancel</button><button class="btn" data-d="import" id="imp-go"></button></div>`,
-    onAction: (action, d) => {
-      if (action !== 'import') return;
-      applied = true;
-      send({ type: 'importApply', replace, keybindings: $opt<HTMLInputElement>('#imp-kb', d)?.checked === true });
-    },
-    onClose: () => {
-      if (!applied) send({ type: 'importCancel' });
-    },
-  });
-  const sync = (): void => {
-    const diff = replace ? preview.replace : preview.merge;
-    $('#imp-list', dialog).innerHTML = listHtml(diff);
-    $('#imp-summary', dialog).textContent = summary(diff);
-    $$('#imp-mode button', dialog).forEach((b) => b.classList.toggle('active', (b.dataset.mode === 'replace') === replace));
-    const withKb = $opt<HTMLInputElement>('#imp-kb', dialog)?.checked === true;
-    const n = diff.entries.length;
-    const go = $<HTMLButtonElement>('#imp-go', dialog);
-    go.disabled = !n && !withKb;
-    go.textContent = n ? `Import ${n} change${n === 1 ? '' : 's'}${withKb ? ' and shortcuts' : ''}` : withKb ? 'Add shortcuts' : 'Nothing to import';
-  };
-  dialog.addEventListener('click', (e) => {
-    const mode = targetOf(e)?.closest<HTMLElement>('[data-mode]');
-    if (!mode) return;
-    replace = mode.dataset.mode === 'replace';
-    sync();
-  });
-  dialog.addEventListener('change', sync);
-  sync();
 }
 
 // ---------- messages ----------

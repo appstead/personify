@@ -34,11 +34,11 @@ test('keybinding edits need a command, and an index where they edit in place', (
 
 test('a profile round-trips; other files are rejected', () => {
   const state = { colors: { a: '#fff' }, settings: { 'editor.fontSize': 14 }, textMateRules: [{ name: 'personify:go/x' }], semanticRules: { 'type:go': { bold: true } } };
-  const file = JSON.parse(JSON.stringify(profileFile(state, [{ key: 'a', command: 'x' }, { command: 'noKey' }], new Date(0))));
+  const file = JSON.parse(JSON.stringify(profileFile({ state, keybindings: [{ key: 'a', command: 'x' }, { command: 'noKey' }], now: new Date(0), platform: 'win32' })));
   assert.equal(file.exportedAt, '1970-01-01T00:00:00.000Z');
-  assert.deepEqual(parseProfile(file), { ...state, keybindings: [{ key: 'a', command: 'x' }] });
+  assert.deepEqual(parseProfile(file), { ...state, keybindings: [{ key: 'a', command: 'x' }], system: 'other' });
   assert.equal(parseProfile({ colors: {} }), null);
-  assert.deepEqual(parseProfile({ personify: 1, colors: { a: 1 }, settings: 'x' }), { colors: {}, settings: {}, textMateRules: [], semanticRules: {}, keybindings: [] });
+  assert.deepEqual(parseProfile({ personify: 1, colors: { a: 1 }, settings: 'x' }), { colors: {}, settings: {}, textMateRules: [], semanticRules: {}, keybindings: [], system: null });
 });
 
 test('catalog: keys are unique, and every token in a sample is an item of its language', () => {
@@ -57,7 +57,7 @@ test('catalog: keys are unique, and every token in a sample is an item of its la
 });
 
 test('import and snapshot messages carry only what they need', () => {
-  assert.deepEqual(parseClientMessage({ type: 'importApply', replace: 'yes', keybindings: true }), { type: 'importApply', replace: false, keybindings: true });
+  assert.deepEqual(parseClientMessage({ type: 'importApply', replace: 'yes', convert: true, shortcuts: [0, 'x', -1, 2] }), { type: 'importApply', replace: false, convert: true, shortcuts: [0, 2] });
   assert.deepEqual(parseClientMessage({ type: 'importCancel', file: 'x' }), { type: 'importCancel' });
   assert.deepEqual(parseClientMessage({ type: 'restoreSnapshot', id: 'abc' }), { type: 'restoreSnapshot', id: 'abc' });
   assert.equal(parseClientMessage({ type: 'restoreSnapshot', id: '' }), null);

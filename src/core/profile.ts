@@ -1,10 +1,11 @@
-// The file that Export writes and Import reads: { personify: 1, exportedAt, colors, settings, textMateRules, semanticRules, keybindings? }.
+// The file that Export writes and Import reads: { personify: 1, exportedAt, platform?, colors, settings, textMateRules, semanticRules, keybindings? }.
 import * as catalog from '../catalog';
 import { CUSTOM_PREFIX, RULE_PREFIX } from './customizations';
 import { isRecord, records, settingValue, str } from './json';
 import { settingLabel, tokenLabel } from './labels';
 import type { Customization } from './customizations';
 import type { JsonObject } from './json';
+import type { KeySystem } from './keys';
 import type { SettingValue } from './types';
 
 export type DiffKind = 'added' | 'changed' | 'removed';
@@ -78,10 +79,29 @@ export function diffProfile(current: Customization, incoming: Customization, { r
 export interface Profile extends Customization {
   /** keybindings.json entries as exported. */
   readonly keybindings: readonly JsonObject[];
+  /** The system its shortcuts were made on; null when the file does not tell. */
+  readonly system: KeySystem | null;
 }
 
-export function profileFile(state: Customization, keybindings: readonly unknown[] | null, now: Date): JsonObject {
-  const data: JsonObject = { personify: 1, exportedAt: now.toISOString(), ...state };
+interface ProfileFileArgs {
+  state: Customization;
+  /** null leaves shortcuts out. */
+  keybindings: readonly unknown[] | null;
+  now: Date;
+  /** Node's `process.platform`. */
+  platform: string;
+}
+
+export const systemOf = (platform: string): KeySystem => (platform === 'darwin' ? 'mac' : 'other');
+
+/** Files of older versions do not name the system, but only macOS has a Cmd key. */
+function profileSystem(platform: string | null, keybindings: readonly JsonObject[]): KeySystem | null {
+  if (platform) return systemOf(platform);
+  return keybindings.some((kb) => /\bcmd\+/i.test(str(kb.key) ?? '')) ? 'mac' : null;
+}
+
+export function profileFile({ state, keybindings, now, platform }: ProfileFileArgs): JsonObject {
+  const data: JsonObject = { personify: 1, exportedAt: now.toISOString(), platform, ...state };
   if (keybindings) data.keybindings = keybindings;
   return data;
 }
@@ -103,11 +123,13 @@ export function parseProfile(raw: unknown): Profile | null {
       if (value !== null) settings[k] = value;
     }
   }
+  const keybindings = records(raw.keybindings).filter((kb) => typeof kb.command === 'string' && typeof kb.key === 'string');
   return {
     colors,
     settings,
     textMateRules: records(raw.textMateRules),
     semanticRules: isRecord(raw.semanticRules) ? raw.semanticRules : {},
-    keybindings: records(raw.keybindings).filter((kb) => typeof kb.command === 'string' && typeof kb.key === 'string'),
+    keybindings,
+    system: profileSystem(str(raw.platform), keybindings),
   };
 }

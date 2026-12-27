@@ -125,6 +125,26 @@ export interface ProfileChoice {
   readonly suggested: string | null;
 }
 
+/** A shortcut of an imported file, and what adding it would do. */
+export interface ImportShortcut {
+  /** Its place in the file. */
+  readonly index: number;
+  readonly key: string;
+  readonly command: string;
+  readonly title: string;
+  readonly when: string;
+  /** It switches the command's shortcut off instead of adding one. */
+  readonly off: boolean;
+  /** As JSON; null when it has none. */
+  readonly args: string | null;
+  /** `unclear`: its keys could not be converted without guessing. */
+  readonly status: 'new' | 'present' | 'taken' | 'unclear';
+  /** The command that has these keys now. */
+  readonly by: string | null;
+  /** Whether it is ticked to begin with. */
+  readonly suggested: boolean;
+}
+
 export interface KeybindingsState {
   readonly rows: KeybindingRow[];
   readonly commands: CommandInfo[];

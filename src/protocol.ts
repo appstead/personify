@@ -3,7 +3,7 @@ import type { Area, Language } from './catalog/types';
 import type { JsonObject } from './core/json';
 import type { ProfileDiff } from './core/profile';
 import type { SnapshotId, SnapshotInfo } from './core/snapshots';
-import type { AppearanceState, CustomRule, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
+import type { AppearanceState, CustomRule, ImportShortcut, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
 
 export interface PrefsView extends Prefs {
   /** The active color theme. */
@@ -32,9 +32,9 @@ export interface ImportPreview {
   readonly file: string;
   readonly merge: ProfileDiff;
   readonly replace: ProfileDiff;
-  /** The file's shortcuts as "key → command", the first few of them. */
-  readonly keybindings: readonly string[];
-  readonly keybindingCount: number;
+  readonly shortcuts: readonly ImportShortcut[];
+  /** The same with the keys rewritten for this system; null when the file was made on one like it. */
+  readonly converted: readonly ImportShortcut[] | null;
 }
 
 export type HostMessage =
@@ -75,7 +75,7 @@ export type ClientMessage =
   | { type: 'export'; includeKeybindings: boolean }
   | { type: 'import' }
   /** Applies the import the host last previewed. */
-  | { type: 'importApply'; replace: boolean; keybindings: boolean }
+  | { type: 'importApply'; replace: boolean; /** Places in the file of the ones to add. */ shortcuts: number[]; convert: boolean }
   | { type: 'importCancel' }
   /** Confirmed in the panel; the host takes a snapshot first. */
   | { type: 'resetAll' }
@@ -152,7 +152,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'revertSession':
       return { type: raw.type };
     case 'importApply':
-      return { type: 'importApply', replace: raw.replace === true, keybindings: raw.keybindings === true };
+      return { type: 'importApply', replace: raw.replace === true, convert: raw.convert === true, shortcuts: (Array.isArray(raw.shortcuts) ? raw.shortcuts : []).flatMap((v) => index(v) ?? []) };
     case 'restoreSnapshot': {
       const id = str(raw.id);
       return id ? { type: 'restoreSnapshot', id: id as SnapshotId } : null;

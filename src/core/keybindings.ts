@@ -129,15 +129,18 @@ function checkEntry(list: readonly unknown[], index: number, command: string): v
   if (!isRecord(found) || found.command !== command) throw new Error('keybindings.json changed outside Personify. The list has been refreshed, please try again.');
 }
 
+/** The same for two entries that mean the same, whatever the order of their modifiers. */
+export const sameEntryId = (e: JsonObject): string => JSON.stringify([normalizeKey(str(e.key) ?? ''), str(e.command), str(e.when) ?? '', e.args ?? null]);
+
 /** keybindings.json text with each of `entries` appended unless `list` (that text parsed) already has it, and how many were. */
 export function addMissing(text: string, list: readonly unknown[], entries: readonly JsonObject[]): { text: string; added: number } {
-  const existing = new Set(list.map((k) => JSON.stringify(k)));
+  const existing = new Set(list.flatMap((k) => (isRecord(k) ? [sameEntryId(k)] : [])));
   let next = text;
   let added = 0;
   for (const kb of entries) {
-    const json = JSON.stringify(kb);
-    if (existing.has(json)) continue;
-    existing.add(json);
+    const id = sameEntryId(kb);
+    if (existing.has(id)) continue;
+    existing.add(id);
     next = append(next, entry({ key: str(kb.key) ?? '', command: str(kb.command) ?? '', when: str(kb.when) ?? '', args: kb.args }));
     added++;
   }

@@ -7,7 +7,8 @@ import * as catalog from './catalog';
 import { RULE_PREFIX, SEMANTIC_ENABLED, TOKENS } from './core/customizations';
 import { errorMessage, str } from './core/json';
 import { countLabel, settingLabel, tokenLabel } from './core/labels';
-import { diffProfile, parseProfile, profileFile } from './core/profile';
+import { importShortcuts, importedEntry } from './core/importShortcuts';
+import { diffProfile, parseProfile, profileFile, systemOf } from './core/profile';
 import { parseSnapshots, snapshotInfo, withSnapshot } from './core/snapshots';
 import { customizationRules, itemStyles } from './core/themeSyntax';
 import { parseClientMessage, parsePrefs } from './protocol';
@@ -16,9 +17,10 @@ import { ThemeReader } from './themes';
 import type { KeybindingStore } from './keybindings';
 import type { Customizations, Snapshot } from './core/customizations';
 import type { EditInfo, Edits } from './core/edits';
+import type { KeySystem } from './core/keys';
 import type { Profile } from './core/profile';
 import type { SnapshotId, SnapshotRecord } from './core/snapshots';
-import type { Prefs, Tab, Target } from './core/types';
+import type { ImportShortcut, Prefs, Tab, Target } from './core/types';
 import type { ClientMessage, HostMessage, ToastKind } from './protocol';
 
 const PREFS_KEY = 'personify.prefs';
@@ -28,6 +30,8 @@ const THEME_KEYS = ['workbench.colorTheme', 'editor.tokenColorCustomizations', S
 const WATCHED_KEYS = ['workbench.colorCustomizations', 'editor.tokenColorCustomizations', 'editor.semanticTokenColorCustomizations', 'workbench.colorTheme', SEMANTIC_ENABLED, ...catalog.SETTING_KEYS];
 
 const activeTheme = (): string => str(vscode.workspace.getConfiguration('workbench').get<unknown>('colorTheme')) ?? '';
+
+type ImportChoice = Pick<Extract<ClientMessage, { type: 'importApply' }>, 'replace' | 'shortcuts' | 'convert'>;
 
 /** What the panel works with; it lives as long as the extension, not the panel. */
 export interface PanelServices {
@@ -51,7 +55,7 @@ export class PersonifyPanel {
   /** When the panel opened: Revert session goes back to it. */
   private readonly sessionStart = Date.now();
   /** The profile last previewed, until the panel applies or cancels it. */
-  private pendingImport: { file: string; data: Profile } | null = null;
+  private pendingImport: { file: string; data: Profile; convertTo: KeySystem | null } | null = null;
   private readonly themes = new ThemeReader();
   /** The theme syntax colors last sent, so an unrelated settings change does not resend them. */
   private lastThemeSyntax = '';
@@ -297,7 +301,7 @@ export class PersonifyPanel {
       case 'import':
         return this.importFile();
       case 'importApply':
-        return this.applyImport(msg.replace, msg.keybindings);
+        return this.applyImport(msg);
       case 'importCancel':
         this.pendingImport = null;
         return;
@@ -336,7 +340,7 @@ export class PersonifyPanel {
     });
     if (!uri) return;
     const keybindings = includeKeybindings ? (await this.store.disk.read()).list : null;
-    const data = profileFile(this.customizations.exportState(this.target), keybindings, new Date());
+    const data = profileFile({ state: this.customizations.exportState(this.target), keybindings, now: new Date(), platform: process.platform });
     await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(JSON.stringify(data, null, 2)));
     this.toast(`Exported to ${uri.scheme === 'file' ? uri.fsPath : uri.toString()}`, 'success');
   }
@@ -348,7 +352,13 @@ export class PersonifyPanel {
     const data = parseProfile(JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))));
     if (!data) throw new Error('This file is not a Personify profile.');
     const file = path.basename(uri.path);
-    this.pendingImport = { file, data };
+    const here = systemOf(process.platform);
+    const convertTo = data.system !== null && data.system !== here ? here : null;
+    this.pendingImport = { file, data, convertTo };
+    const { rows } = await this.store.state();
+    // A keybindings.json that cannot be read is reported when something is added to it.
+    const user = await this.store.disk.read().then(({ list }) => list, () => []);
+    const shortcuts = (to: KeySystem | null): ImportShortcut[] => importShortcuts({ entries: data.keybindings, convertTo: to, user, rows, title: (id) => this.store.title(id) });
     const current = this.customizations.exportState(this.target);
     this.post({
       type: 'importPreview',
@@ -356,25 +366,25 @@ export class PersonifyPanel {
         file,
         merge: diffProfile(current, data, { replace: false }),
         replace: diffProfile(current, data, { replace: true }),
-        keybindings: data.keybindings.slice(0, 15).map((kb) => `${str(kb.key) ?? ''} → ${str(kb.command) ?? ''}${kb.args === undefined ? '' : ' (with args)'}`),
-        keybindingCount: data.keybindings.length,
+        shortcuts: shortcuts(null),
+        converted: convertTo && shortcuts(convertTo),
       },
     });
   }
 
-  private async applyImport(replace: boolean, withKeybindings: boolean): Promise<void> {
+  private async applyImport({ replace, shortcuts, convert }: ImportChoice): Promise<void> {
     const pending = this.pendingImport;
     this.pendingImport = null;
     if (!pending) return;
     const target = this.target;
-    const addShortcuts = withKeybindings && pending.data.keybindings.length > 0;
+    const chosen = pending.data.keybindings.filter((_, i) => shortcuts.includes(i)).map((kb) => importedEntry(kb, convert ? pending.convertTo : null));
     let added = 0;
     await this.edit({ label: `Import of ${pending.file}` }, async () => {
       await this.takeSnapshot(`Before importing ${pending.file}`);
       await this.customizations.importState(target, pending.data, { replace });
-      if (addShortcuts) added = await this.store.addMissing(pending.data.keybindings);
+      if (chosen.length) added = await this.store.addMissing(chosen);
     });
-    if (addShortcuts) {
+    if (chosen.length) {
       this.toast(added ? `Added ${added} shortcut${added > 1 ? 's' : ''}` : 'Every shortcut was already there');
       await this.pushKeybindings();
     }
