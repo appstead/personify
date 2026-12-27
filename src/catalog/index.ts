@@ -1,10 +1,13 @@
 import { AREAS } from './appearance';
+import { JSON_LANG, YAML } from './syntax-data';
 import { GO } from './syntax-go';
 import { JSTS } from './syntax-jsts';
+import { PYTHON } from './syntax-python';
+import { CSS, HTML, MARKDOWN } from './syntax-web';
 import type { Language, TokenItem } from './types';
 
 export { AREAS };
-export const LANGUAGES: readonly Language[] = [JSTS, GO];
+export const LANGUAGES: readonly Language[] = [JSTS, GO, PYTHON, HTML, CSS, JSON_LANG, YAML, MARKDOWN];
 
 const areaItems = AREAS.flatMap((a) => a.groups.flatMap((g) => g.items));
 export const COLOR_KEYS: readonly string[] = areaItems.flatMap((i) => (i.kind === 'color' ? [i.key] : []));

@@ -1,6 +1,7 @@
 // Personify webview. Structure is rendered once per view; incoming state only syncs values in place
 // so typing and color dragging never lose focus.
 import { TEXT_ON } from '../src/catalog/contrast.js';
+import { sameKind } from '../src/catalog/tokenKinds.js';
 import { hasStyle } from '../src/core/style.js';
 import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorControl.js';
 import { syncContrast } from './contrast.js';
@@ -784,7 +785,7 @@ function openTokenPopover(tok: HTMLElement): void {
     <div class="tp-row">${colorControl()}${styleToggles()}</div>
     <div class="tp-foot">
       <span class="muted small">${count} in sample</span>
-      <span class="tp-actions"><button class="btn ghost" data-tp="list">Show in list</button><button class="btn ghost" data-tp="reset">Reset</button><button class="btn" data-tp="close">Done</button></span>
+      <span class="tp-actions">${sameKind(styleKey(lang.id, id)).length ? '<button class="btn ghost" data-tp="everywhere" title="Give the same tokens of the other languages this style">Use in all languages</button>' : ''}<button class="btn ghost" data-tp="list">Show in list</button><button class="btn ghost" data-tp="reset">Reset</button><button class="btn" data-tp="close">Done</button></span>
     </div>`;
   wrap.appendChild(pop);
   for (const b of $$('.tp-preset', pop)) b.style.background = b.dataset.color ?? '';
@@ -1024,6 +1025,8 @@ function syncSyntax(): void {
     showThemeColor($opt('.color-ctl', pop), S.themeSyntax?.items[key]?.fg ?? null);
     syncStyleButtons(pop, st?.fontStyle ?? null);
     const fg = (st?.fg ?? '').toLowerCase();
+    const everywhere = $opt<HTMLButtonElement>('[data-tp="everywhere"]', pop);
+    if (everywhere) everywhere.disabled = !hasStyle(st);
     $$('.tp-preset', pop).forEach((b) => b.classList.toggle('active', b.dataset.color === fg));
   }
 }
@@ -1040,6 +1043,23 @@ function setTokenStyle(itemId: string, patch: Partial<TokenStyle> | null): void 
   syncSyntax();
   const style = next;
   queueSend(`t:${key}`, () => send({ type: 'setSyntax', changes: [{ langId: lang.id, itemId, style }] }));
+}
+
+/** Gives the tokens of the same kind in the other languages the style this one has. */
+function useEverywhere(itemId: string): void {
+  flushPending();
+  const lang = currentLang();
+  const syntax = S.syntax;
+  const key = styleKey(lang?.id ?? '', itemId);
+  const style = syntax?.items[key];
+  const label = lang?.groups.flatMap((g) => g.items).find((i) => i.id === itemId)?.label;
+  if (!syntax || !style || !label) return;
+  const changes = sameKind(key).flatMap((other) => {
+    const [langId, otherId] = other.split('/');
+    return langId && otherId ? [{ langId, itemId: otherId, style }] : [];
+  });
+  for (const c of changes) syntax.items[styleKey(c.langId, c.itemId)] = c.style;
+  send({ type: 'batch', label: `${label}: one style in all languages`, changes: { colors: {}, settings: {}, syntax: changes, custom: null } });
 }
 
 function toggleStyle(fontStyle: string | null, style: string): string {
@@ -1129,6 +1149,8 @@ function wireSyntax(): void {
           return closeTokenPopover();
         case 'reset':
           return setTokenStyle(itemId, null);
+        case 'everywhere':
+          return useEverywhere(itemId);
         case 'list':
           closeTokenPopover();
           return showTokenRow(itemId);

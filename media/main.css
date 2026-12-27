@@ -243,10 +243,10 @@ select:focus, .text:focus, .num:focus, .search:focus, .hex:focus, .recorder:focu
 
 /* ---------- cards and rows ---------- */
 .card { background: var(--p-surface); border: 1px solid var(--p-border); border-radius: var(--p-radius); padding: 4px 0 6px; margin-bottom: 14px; }
-.card > h3, details.card > summary {
+.card > h3, .card-head > h3, details.card > summary {
   display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px 8px; font-size: 12px; font-weight: 600; color: var(--p-fg);
 }
-.card > h3 small, details.card > summary small { font-weight: 400; color: var(--p-muted); }
+.card > h3 small, .card-head > h3 small, details.card > summary small { font-weight: 400; color: var(--p-muted); }
 details.card > summary { list-style: none; cursor: pointer; }
 details.card > summary::-webkit-details-marker { display: none; }
 details.card > summary::before { content: '▸'; font-size: 11px; color: var(--p-muted); transition: transform 0.15s; }
