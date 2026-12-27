@@ -3,7 +3,7 @@
   "displayName": "Personify",
   "description": "One friendly panel to customize hotkeys, sidebar/editor/terminal/window colors and fonts, and syntax colors for JS/TS, Go, Python, HTML, CSS, JSON, YAML and Markdown.",
   "icon": "media/icon.png",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "bondevn",
   "license": "MIT",
   "author": "Yurii Bondar",
