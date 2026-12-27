@@ -141,6 +141,11 @@ export class KeybindingStore {
     return titles;
   }
 
+  /** The title an extension gave the command, else one made from its id. */
+  title(command: string): string {
+    return this.commands?.titles.get(command) || humanize(command);
+  }
+
   async state(force = false): Promise<KeybindingsState> {
     const defaults = await this.loadDefaults(force);
     const known = await this.loadCommands(force);
@@ -154,11 +159,10 @@ export class KeybindingStore {
       error = errorMessage(e);
       this.shownText = null;
     }
-    const title = (id: string): string => known.titles.get(id) || humanize(id);
-    const rows = buildRows({ defaults: defaults.list, user, title });
+    const rows = buildRows({ defaults: defaults.list, user, title: (id) => this.title(id) });
 
     const all = new Set([...known.ids, ...defaults.unbound]);
-    const commands = [...all].sort().map((id) => ({ id, title: title(id) }));
+    const commands = [...all].sort().map((id) => ({ id, title: this.title(id) }));
     return { rows, commands, file: this.file, error, defaultsFromVscode: defaults.fromVscode };
   }
 }

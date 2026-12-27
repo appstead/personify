@@ -13,6 +13,19 @@ export interface PrefsView extends Prefs {
 
 export type ToastKind = 'info' | 'success' | 'error';
 
+export interface UndoInfo {
+  readonly id: number;
+  /** e.g. "Editor › Background". */
+  readonly label: string;
+}
+
+/** Changes of several kinds that are one edit, and one step for Undo. null resets. */
+export interface Batch {
+  readonly colors: Record<string, string | null>;
+  readonly settings: Record<string, SettingValue | null>;
+  readonly syntax: readonly SyntaxChange[];
+}
+
 /** What an import would do, for the panel to confirm before anything is written. */
 export interface ImportPreview {
   /** The file's name. */
@@ -33,7 +46,10 @@ export type HostMessage =
   /** What the active theme (plus the user's own token colors) gives each catalog token, by `langId/itemId`. */
   | { type: 'themeSyntax'; theme: string; items: Readonly<Record<string, TokenStyle>>; problem: ThemeProblem }
   | { type: 'importPreview'; preview: ImportPreview }
-  | { type: 'toast'; text: string; kind: ToastKind };
+  /** What Undo would undo now. */
+  | { type: 'undo'; step: UndoInfo | null }
+  /** `undo`: the step the toast offers to undo. */
+  | { type: 'toast'; text: string; kind: ToastKind; undo: number | null };
 
 export type ClientMessage =
   | { type: 'ready' }
@@ -44,6 +60,10 @@ export type ClientMessage =
   | { type: 'setSemanticHighlighting'; value: boolean | null }
   | { type: 'setSyntax'; changes: SyntaxChange[] }
   | { type: 'setCustom'; list: CustomRule[] }
+  /** `label` says what was done, e.g. "Sidebar reset to defaults"; the host answers with a toast that offers Undo. */
+  | { type: 'batch'; label: string; changes: Batch }
+  /** With an id: only when that step is still the last one. */
+  | { type: 'undo'; id: number | null }
   | { type: 'kb'; edit: KeybindingEdit }
   | { type: 'kbRefresh' }
   | { type: 'openKeybindingsJson' }
@@ -146,6 +166,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { type: 'setSemanticHighlighting', value: typeof raw.value === 'boolean' ? raw.value : null };
     case 'setSyntax':
       return { type: 'setSyntax', changes: records(raw.changes).flatMap(syntaxChange) };
+    case 'batch': {
+      const changes = isRecord(raw.changes) ? raw.changes : {};
+      const colors = record(changes.colors, (v) => str(v) || null);
+      return { type: 'batch', label: str(raw.label) ?? '', changes: { colors, settings: record(changes.settings, settingValue), syntax: records(changes.syntax).flatMap(syntaxChange) } };
+    }
+    case 'undo':
+      return { type: 'undo', id: index(raw.id) };
     case 'setCustom':
       return { type: 'setCustom', list: records(raw.list).flatMap(customRule) };
     case 'kb': {

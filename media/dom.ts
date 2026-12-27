@@ -13,13 +13,30 @@ export const esc = (s: string | number): string => String(s).replace(/[&<>"']/g,
 /** The element an event happened on, when it is one. */
 export const targetOf = (e: Event): Element | null => (e.target instanceof Element ? e.target : null);
 
-export function toast(text: string, kind: ToastKind = 'info'): void {
+interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
+export function toast(text: string, kind: ToastKind = 'info', action?: ToastAction): void {
   const el = document.createElement('div');
   el.className = `toast toast-${kind}`;
   el.textContent = text;
+  if (action) {
+    const button = document.createElement('button');
+    button.className = 'toast-action';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      action.run();
+      el.remove();
+    });
+    el.appendChild(button);
+  }
   $('#toasts').appendChild(el);
-  setTimeout(() => el.classList.add('hide'), kind === 'error' ? 6000 : 3000);
-  setTimeout(() => el.remove(), kind === 'error' ? 6500 : 3500);
+  // An error is read, and an action reached for, longer than a confirmation.
+  const ms = kind === 'error' || action ? 6000 : 3000;
+  setTimeout(() => el.classList.add('hide'), ms);
+  setTimeout(() => el.remove(), ms + 500);
 }
 
 export function flash(el: HTMLElement): void {

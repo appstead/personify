@@ -2,6 +2,7 @@
 import * as catalog from '../catalog';
 import { CUSTOM_PREFIX, RULE_PREFIX } from './customizations';
 import { isRecord, records, settingValue, str } from './json';
+import { settingLabel, tokenLabel } from './labels';
 import type { Customization } from './customizations';
 import type { JsonObject } from './json';
 import type { SettingValue } from './types';
@@ -23,18 +24,13 @@ export interface ProfileDiff {
   readonly same: number;
 }
 
-const areaLabels = new Map(
-  catalog.AREAS.flatMap((a) => a.groups.flatMap((g) => g.items.flatMap((i) => (i.kind === 'note' ? [] : [[i.key, `${a.title} › ${i.label}`] as const]))))
-);
-
 function ruleLabel(name: string, rule: JsonObject): string {
   if (name.startsWith(CUSTOM_PREFIX)) {
     const scope = Array.isArray(rule.scope) ? rule.scope.filter((s): s is string => typeof s === 'string').join(', ') : str(rule.scope);
     return `Custom scope ${scope ?? ''}`.trim();
   }
   const [langId = '', itemId = ''] = name.slice(RULE_PREFIX.length).split('/');
-  const found = catalog.findItem(langId, itemId);
-  return found ? `${found.lang.short} › ${found.item.label}` : name;
+  return tokenLabel(langId, itemId) ?? name;
 }
 
 function ruleStyle(rule: JsonObject): string {
@@ -68,9 +64,8 @@ export function diffProfile(current: Customization, incoming: Customization, { r
     if (replace) for (const [key, value] of cur) if (!next.has(key)) entries.push({ kind: 'removed', label: label(key, value), from: text(value), to: null });
   };
   const known = <T>(record: Readonly<Record<string, T>>, keys: readonly string[]): Map<string, T> => new Map(Object.entries(record).filter(([k]) => keys.includes(k)));
-  const label = (key: string): string => areaLabels.get(key) ?? key;
-  compare({ cur: known(current.colors, catalog.COLOR_KEYS), next: known(incoming.colors, catalog.COLOR_KEYS), label, text: (v) => String(v) });
-  compare({ cur: known(current.settings, catalog.SETTING_KEYS), next: known(incoming.settings, catalog.SETTING_KEYS), label, text: shown });
+  compare({ cur: known(current.colors, catalog.COLOR_KEYS), next: known(incoming.colors, catalog.COLOR_KEYS), label: settingLabel, text: (v) => String(v) });
+  compare({ cur: known(current.settings, catalog.SETTING_KEYS), next: known(incoming.settings, catalog.SETTING_KEYS), label: settingLabel, text: shown });
   const rules = (list: readonly JsonObject[]): Map<string, JsonObject> =>
     new Map(list.flatMap((r) => {
       const name = str(r.name);

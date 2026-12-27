@@ -1,34 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COLORS, Customizations, SEMANTIC, SEMANTIC_ENABLED, TOKENS } from '../src/core/customizations';
-import type { Config } from '../src/core/customizations';
-import type { Scope, Target } from '../src/core/types';
-
-/** Settings in memory, with the same rules as VS Code's: undefined removes, workspace beats user beats default. */
-class FakeConfig implements Config {
-  readonly values: Record<Scope, Map<string, unknown>> = { user: new Map(), workspace: new Map() };
-  readonly defaults = new Map<string, unknown>();
-  workspaceOpen = true;
-  writes = 0;
-
-  read(key: string, scope: Scope): unknown {
-    return this.values[scope].get(key);
-  }
-  effective(key: string): unknown {
-    return this.values.workspace.get(key) ?? this.values.user.get(key) ?? this.defaults.get(key);
-  }
-  defaultValue(key: string): unknown {
-    return this.defaults.get(key);
-  }
-  async write(key: string, value: unknown, scope: Scope): Promise<void> {
-    this.writes++;
-    if (value === undefined) this.values[scope].delete(key);
-    else this.values[scope].set(key, JSON.parse(JSON.stringify(value)));
-  }
-  canWriteWorkspace(): boolean {
-    return this.workspaceOpen;
-  }
-}
+import { FakeConfig } from './fakes';
+import type { Target } from '../src/core/types';
 
 const USER: Target = { scope: 'user', theme: null };
 const DARK: Target = { scope: 'user', theme: 'Dark+' };

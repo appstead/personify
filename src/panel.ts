@@ -4,8 +4,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as catalog from './catalog';
-import { Customizations, RULE_PREFIX, SEMANTIC_ENABLED, TOKENS } from './core/customizations';
+import { RULE_PREFIX, SEMANTIC_ENABLED, TOKENS } from './core/customizations';
 import { errorMessage, str } from './core/json';
+import { countLabel, settingLabel, tokenLabel } from './core/labels';
 import { diffProfile, parseProfile, profileFile } from './core/profile';
 import { parseSnapshots, snapshotInfo, withSnapshot } from './core/snapshots';
 import { customizationRules, itemStyles } from './core/themeSyntax';
@@ -13,7 +14,8 @@ import { parseClientMessage, parsePrefs } from './protocol';
 import { vscodeConfig } from './settings';
 import { ThemeReader } from './themes';
 import type { KeybindingStore } from './keybindings';
-import type { Snapshot } from './core/customizations';
+import type { Customizations, Snapshot } from './core/customizations';
+import type { EditInfo, Edits } from './core/edits';
 import type { Profile } from './core/profile';
 import type { SnapshotId, SnapshotRecord } from './core/snapshots';
 import type { Prefs, Tab, Target } from './core/types';
@@ -27,11 +29,17 @@ const WATCHED_KEYS = ['workbench.colorCustomizations', 'editor.tokenColorCustomi
 
 const activeTheme = (): string => str(vscode.workspace.getConfiguration('workbench').get<unknown>('colorTheme')) ?? '';
 
+/** What the panel works with; it lives as long as the extension, not the panel. */
+export interface PanelServices {
+  readonly store: KeybindingStore;
+  readonly customizations: Customizations;
+  readonly edits: Edits;
+}
+
 export class PersonifyPanel {
   private static current: PersonifyPanel | undefined;
 
   private readonly panel: vscode.WebviewPanel;
-  private readonly customizations = new Customizations(vscodeConfig);
   private readonly disposables: vscode.Disposable[] = [];
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private prefs: Prefs;
@@ -48,13 +56,13 @@ export class PersonifyPanel {
   /** The theme syntax colors last sent, so an unrelated settings change does not resend them. */
   private lastThemeSyntax = '';
 
-  static show(context: vscode.ExtensionContext, store: KeybindingStore, tab?: Tab): void {
+  static show(context: vscode.ExtensionContext, services: PanelServices, tab?: Tab): void {
     if (PersonifyPanel.current) {
       PersonifyPanel.current.panel.reveal();
       if (tab) PersonifyPanel.current.post({ type: 'focusTab', tab });
       return;
     }
-    PersonifyPanel.current = new PersonifyPanel(context, store, tab ?? null);
+    PersonifyPanel.current = new PersonifyPanel(context, services, tab ?? null);
   }
 
   /** Closes the open panel, if any; `activate` owns this, so nothing outlives the extension. */
@@ -62,13 +70,13 @@ export class PersonifyPanel {
 
   private constructor(
     private readonly context: vscode.ExtensionContext,
-    private readonly store: KeybindingStore,
+    private readonly services: PanelServices,
     private readonly initialTab: Tab | null
   ) {
     this.prefs = parsePrefs(context.globalState.get<unknown>(PREFS_KEY));
     this.snapshot = this.customizations.snapshot();
-    const file = store.file;
-    this.keybindingsSnapshot = store.disk.readText(file).then(
+    const file = this.store.file;
+    this.keybindingsSnapshot = this.store.disk.readText(file).then(
       (text) => ({ file, text }),
       () => null
     );
@@ -97,7 +105,16 @@ export class PersonifyPanel {
       null,
       this.disposables
     );
+    this.disposables.push({ dispose: services.edits.onChange(() => this.pushUndo()) });
     this.watchKeybindings();
+  }
+
+  private get store(): KeybindingStore {
+    return this.services.store;
+  }
+
+  private get customizations(): Customizations {
+    return this.services.customizations;
   }
 
   private dispose(): void {
@@ -130,7 +147,28 @@ export class PersonifyPanel {
   }
 
   private toast(text: string, kind: ToastKind = 'info'): void {
-    this.post({ type: 'toast', text, kind });
+    this.post({ type: 'toast', text, kind, undo: null });
+  }
+
+  /** A toast that offers to undo the edit just made. */
+  private toastWithUndo(text: string): void {
+    this.post({ type: 'toast', text, kind: 'success', undo: this.services.edits.next?.id ?? null });
+  }
+
+  private pushUndo(): void {
+    const next = this.services.edits.next;
+    this.post({ type: 'undo', step: next && { id: next.id, label: next.label } });
+  }
+
+  private edit(info: EditInfo, task: () => Promise<void>): Promise<void> {
+    return this.services.edits.run(info, task);
+  }
+
+  private async undo(id: number | null): Promise<void> {
+    const step = await this.services.edits.undo(id);
+    if (step) this.toast(`Undone: ${step.label}`);
+    else if (id !== null) this.toast('Something else was changed since. Use Undo at the top to go back step by step.');
+    if (step?.file) await this.pushKeybindings();
   }
 
   private get target(): Target {
@@ -185,6 +223,8 @@ export class PersonifyPanel {
   }
 
   private async handle(msg: ClientMessage): Promise<void> {
+    // Taken now: an edit that waits for earlier ones still goes where it was made.
+    const target = this.target;
     switch (msg.type) {
       case 'ready':
         this.post({
@@ -195,6 +235,7 @@ export class PersonifyPanel {
         });
         this.pushState();
         this.pushSnapshots();
+        this.pushUndo();
         await this.pushThemeSyntax();
         await this.pushKeybindings();
         return;
@@ -203,18 +244,35 @@ export class PersonifyPanel {
         await this.context.globalState.update(PREFS_KEY, this.prefs);
         this.pushState();
         return;
-      case 'setColors':
-        return this.customizations.setColors(this.target, msg.changes);
-      case 'setSettings':
-        return this.customizations.setSettings(this.target, msg.changes);
+      case 'setColors': {
+        const keys = Object.keys(msg.changes);
+        return this.edit({ label: countLabel(keys.map(settingLabel), 'colors'), group: `colors ${keys.join()}` }, () => this.customizations.setColors(target, msg.changes));
+      }
+      case 'setSettings': {
+        const keys = Object.keys(msg.changes);
+        return this.edit({ label: countLabel(keys.map(settingLabel), 'settings'), group: `settings ${keys.join()}` }, () => this.customizations.setSettings(target, msg.changes));
+      }
       case 'setSemanticHighlighting':
-        return this.customizations.setSemanticHighlighting(this.target, msg.value);
-      case 'setSyntax':
-        return this.customizations.setSyntax(this.target, msg.changes);
+        return this.edit({ label: 'Semantic highlighting' }, () => this.customizations.setSemanticHighlighting(target, msg.value));
+      case 'setSyntax': {
+        const labels = msg.changes.map((c) => tokenLabel(c.langId, c.itemId) ?? c.itemId);
+        return this.edit({ label: countLabel(labels, 'tokens'), group: `syntax ${labels.join()}` }, () => this.customizations.setSyntax(target, msg.changes));
+      }
       case 'setCustom':
-        return this.customizations.setCustom(this.target, msg.list);
+        return this.edit({ label: 'Custom scopes', group: 'custom' }, () => this.customizations.setCustom(target, msg.list));
+      case 'batch': {
+        const { colors, settings, syntax } = msg.changes;
+        await this.edit({ label: msg.label }, async () => {
+          if (Object.keys(colors).length) await this.customizations.setColors(target, colors);
+          if (Object.keys(settings).length) await this.customizations.setSettings(target, settings);
+          if (syntax.length) await this.customizations.setSyntax(target, syntax);
+        });
+        return this.toastWithUndo(msg.label);
+      }
+      case 'undo':
+        return this.undo(msg.id);
       case 'kb':
-        await this.store.apply(msg.edit);
+        await this.edit({ label: `Shortcut of ${this.store.title(msg.edit.command)}` }, () => this.store.apply(msg.edit));
         this.toast('Saved to keybindings.json', 'success');
         await this.pushKeybindings();
         return;
@@ -304,20 +362,28 @@ export class PersonifyPanel {
     const pending = this.pendingImport;
     this.pendingImport = null;
     if (!pending) return;
-    await this.takeSnapshot(`Before importing ${pending.file}`);
-    await this.customizations.importState(this.target, pending.data, { replace });
-    if (withKeybindings && pending.data.keybindings.length) {
-      const added = await this.store.addMissing(pending.data.keybindings);
+    const target = this.target;
+    const addShortcuts = withKeybindings && pending.data.keybindings.length > 0;
+    let added = 0;
+    await this.edit({ label: `Import of ${pending.file}` }, async () => {
+      await this.takeSnapshot(`Before importing ${pending.file}`);
+      await this.customizations.importState(target, pending.data, { replace });
+      if (addShortcuts) added = await this.store.addMissing(pending.data.keybindings);
+    });
+    if (addShortcuts) {
       this.toast(added ? `Added ${added} shortcut${added > 1 ? 's' : ''}` : 'Every shortcut was already there');
       await this.pushKeybindings();
     }
-    this.toast(`Imported ${pending.file}. Undo it from Snapshots.`, 'success');
+    this.toastWithUndo(`Imported ${pending.file}`);
   }
 
   private async resetAll(): Promise<void> {
-    await this.takeSnapshot('Before resetting Personify customizations');
-    await this.customizations.resetAll(this.target);
-    this.toast('Personify customizations removed. Undo it from Snapshots.', 'success');
+    const target = this.target;
+    await this.edit({ label: 'Reset of Personify customizations' }, async () => {
+      await this.takeSnapshot('Before resetting Personify customizations');
+      await this.customizations.resetAll(target);
+    });
+    this.toastWithUndo('Personify customizations removed');
   }
 
   private async revertSession(): Promise<void> {
@@ -327,12 +393,14 @@ export class PersonifyPanel {
       'Revert'
     );
     if (!ok) return;
-    await this.takeSnapshot('Before reverting the session');
-    await this.customizations.restoreSnapshot(this.snapshot);
     const keybindings = await this.keybindingsSnapshot;
-    if (keybindings) await this.store.disk.restore(keybindings.file, keybindings.text);
+    await this.edit({ label: 'Revert of the session' }, async () => {
+      await this.takeSnapshot('Before reverting the session');
+      await this.customizations.restoreSnapshot(this.snapshot);
+      if (keybindings) await this.store.disk.restore(keybindings.file, keybindings.text);
+    });
     await this.pushKeybindings();
-    this.toast('Reverted to the state when the panel was opened', 'success');
+    this.toastWithUndo('Reverted to the state when the panel was opened');
   }
 
   // ---------- snapshots ----------
@@ -360,11 +428,13 @@ export class PersonifyPanel {
   private async restore(id: SnapshotId): Promise<void> {
     const snap = this.snapshots().find((s) => s.id === id);
     if (!snap) throw new Error('That snapshot is gone.');
-    await this.takeSnapshot('Before restoring a snapshot');
-    await this.customizations.restoreSnapshot(snap.settings);
-    if (snap.keybindings) await this.store.disk.restore(snap.keybindings.file, snap.keybindings.text);
+    await this.edit({ label: 'Restore of a snapshot' }, async () => {
+      await this.takeSnapshot('Before restoring a snapshot');
+      await this.customizations.restoreSnapshot(snap.settings);
+      if (snap.keybindings) await this.store.disk.restore(snap.keybindings.file, snap.keybindings.text);
+    });
     await this.pushKeybindings();
-    this.toast('Snapshot restored', 'success');
+    this.toastWithUndo('Snapshot restored');
   }
 
   private html(media: vscode.Uri, scripts: vscode.Uri): string {

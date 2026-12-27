@@ -5,7 +5,7 @@ import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorCont
 import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
 import { computeKb, kbView, renderKbRows, wireHotkeys } from './hotkeys.js';
-import { S, TABS, cancelPending, flushPending, persist, queueSend, send, toTab } from './state.js';
+import { S, TABS, cancelPending, flushPending, isMac, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
 
 const app = $('#app');
@@ -57,6 +57,7 @@ function renderShell(): void {
       <div class="main">
         <header class="topbar">
           <div class="crumbs" id="crumbs"></div>
+          <button class="btn secondary undo-btn" id="undo" disabled>↶ Undo</button>
           <div class="scope-bar">
             <div class="scope-field" title="Where settings are written">
               <span>Save to</span>
@@ -92,11 +93,33 @@ function renderShell(): void {
     if (b.closest('#scope')) sendPrefs({ scope: b.dataset.val === 'workspace' ? 'workspace' : 'user', themeMode: p.themeMode });
     else sendPrefs({ scope: p.scope, themeMode: b.dataset.val === 'current' ? 'current' : 'all' });
   });
+  $('#undo').addEventListener('click', () => undo(null));
+  document.addEventListener('keydown', (e) => {
+    const mod = isMac() ? e.metaKey : e.ctrlKey;
+    if (!mod || e.shiftKey || e.altKey || e.code !== 'KeyZ' || typesText(e.target) || $opt('.modal-backdrop')) return;
+    e.preventDefault();
+    undo(null);
+  });
   wireAppearance();
   wireSyntax();
   wireHotkeys(updateCounts);
   wireProfiles();
   showTab(S.tab);
+}
+
+/** Text fields keep their own undo. */
+const typesText = (el: EventTarget | null): boolean => el instanceof HTMLInputElement && ['text', 'search', 'number'].includes(el.type);
+
+function undo(id: number | null): void {
+  // A write still queued is the newest edit, so it goes out first and is what gets undone.
+  flushPending();
+  send({ type: 'undo', id });
+}
+
+function syncUndo(): void {
+  const button = $<HTMLButtonElement>('#undo');
+  button.disabled = !S.undo;
+  button.title = S.undo ? `Undo: ${S.undo.label} (${isMac() ? '⌘Z' : 'Ctrl+Z'})` : 'Nothing to undo';
 }
 
 /** Opens a page; `sub` picks an appearance area or a syntax language. */
@@ -689,10 +712,8 @@ function resetArea(): void {
     }
   }
   if (!Object.keys(colors).length && !Object.keys(settings).length) return toast('Nothing to reset here');
-  if (Object.keys(colors).length) send({ type: 'setColors', changes: colors });
-  if (Object.keys(settings).length) send({ type: 'setSettings', changes: settings });
+  send({ type: 'batch', label: `${area.title} reset to defaults`, changes: { colors, settings, syntax: [] } });
   syncAppearance();
-  toast(`${area.title} reset to defaults`, 'success');
 }
 
 function applyFilter(tab: FilterTab): void {
@@ -990,6 +1011,8 @@ function syncCustom(): void {
   for (const row of $$('#custom-rows .custom-row')) {
     const c = S.custom.find((x) => x.id === row.dataset.id);
     if (!c) continue;
+    const scope = $<HTMLInputElement>('.scope-input', row);
+    if (document.activeElement !== scope) scope.value = c.scope;
     setColorCtl($opt('.color-ctl', row), c.fg);
     syncStyleButtons(row, c.fontStyle);
     row.classList.toggle('modified', hasStyle(c));
@@ -1185,9 +1208,8 @@ function wireSyntax(): void {
             return { langId: lang.id, itemId: i.id, style: null };
           });
         if (!changes.length) return toast('Nothing to reset here');
-        send({ type: 'setSyntax', changes });
-        syncSyntax();
-        return toast(`${lang.title} reset to theme colors`, 'success');
+        send({ type: 'batch', label: `${lang.title} reset to theme colors`, changes: { colors: {}, settings: {}, syntax: changes } });
+        return syncSyntax();
       }
       case 'open-sample':
         if (lang) send({ type: 'openSample', langId: lang.id });
@@ -1501,8 +1523,13 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       return syncSyntax();
     case 'importPreview':
       return openImportDialog(msg.preview);
-    case 'toast':
-      return toast(msg.text, msg.kind);
+    case 'undo':
+      S.undo = msg.step;
+      return syncUndo();
+    case 'toast': {
+      const id = msg.undo;
+      return toast(msg.text, msg.kind, id === null ? undefined : { label: 'Undo', run: () => undo(id) });
+    }
     default: {
       const unknownMessage: never = msg;
       return unknownMessage;

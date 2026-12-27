@@ -2,6 +2,8 @@
 import * as path from 'path';
 import { isRecord } from './json';
 import { parseKeybindings } from './keybindings';
+import type { JournaledFile } from './edits';
+import type { FileChange } from './undo';
 
 /** The file operations the store needs; Node's `fs.promises` in the extension, a map in tests. */
 export interface FileSystem {
@@ -25,10 +27,11 @@ const isMissing = (e: unknown): boolean => isRecord(e) && e.code === 'ENOENT';
 
 export const BACKUP_SUFFIX = '.personify-backup';
 
-export class KeybindingsFile {
+export class KeybindingsFile implements JournaledFile {
   // Every write is read-modify-write; running them one after another keeps two quick edits from losing one.
   private queue: Promise<void> = Promise.resolve();
   private readonly backedUp = new Set<string>();
+  private journal: FileChange | null = null;
 
   constructor(
     private readonly fs: FileSystem,
@@ -62,14 +65,28 @@ export class KeybindingsFile {
     return this.enqueue(async () => {
       const current = await this.read();
       const next = change(current);
-      if (next !== current.text) await this.write(current.file, next);
+      if (next !== current.text) await this.write({ file: current.file, before: current.text, after: next });
     });
   }
 
   /** Puts `text` back into `file` unless it already holds it. */
   restore(file: string, text: string): Promise<void> {
     return this.enqueue(async () => {
-      if ((await this.readText(file)) !== text) await this.write(file, text);
+      const before = await this.readText(file);
+      if (before !== text) await this.write({ file, before, after: text });
+    });
+  }
+
+  takeChange(): FileChange | null {
+    const taken = this.journal;
+    this.journal = null;
+    return taken && taken.before !== taken.after ? taken : null;
+  }
+
+  revert({ file, before, after }: FileChange): Promise<void> {
+    return this.enqueue(async () => {
+      if ((await this.readText(file)) !== after) throw new Error('keybindings.json was changed outside Personify since then, so this step cannot be undone.');
+      await this.write({ file, before: after, after: before });
     });
   }
 
@@ -80,7 +97,7 @@ export class KeybindingsFile {
   }
 
   // The first write to a file in a session saves a copy next to it. A symlinked file (dotfiles) is written through the link.
-  private async write(file: string, text: string): Promise<void> {
+  private async write({ file, before, after }: FileChange): Promise<void> {
     let target = file;
     try {
       target = await this.fs.realpath(file);
@@ -97,7 +114,9 @@ export class KeybindingsFile {
       }
     }
     const tmp = `${target}.personify-tmp`;
-    await this.fs.writeFile(tmp, text);
+    await this.fs.writeFile(tmp, after);
     await this.fs.rename(tmp, target);
+    // Several writes of one edit are one change.
+    this.journal = { file, before: this.journal?.file === file ? this.journal.before : before, after };
   }
 }

@@ -134,7 +134,8 @@ button { font: inherit; color: inherit; }
 .crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--p-muted); white-space: nowrap; }
 .crumbs b { color: var(--p-fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .crumb-sep { color: var(--p-faint); }
-.scope-bar { margin-left: auto; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.undo-btn { margin-left: auto; white-space: nowrap; }
+.scope-bar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .scope-field { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 500; color: var(--p-muted); }
 .scope-field .seg button { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scope-note { display: none; padding: 5px 12px; border-radius: 8px; font-size: 12px; color: var(--p-fg2); border: 1px solid var(--p-border); background: var(--p-surface); }
@@ -538,6 +539,8 @@ kbd {
   background: var(--p-raised); color: var(--p-fg); border: 1px solid var(--p-border); border-left: 3px solid var(--p-accent);
   box-shadow: 0 8px 24px var(--p-shadow); transition: opacity 0.4s, transform 0.4s;
 }
+.toast-action { margin-left: 12px; padding: 0; border: 0; background: none; color: var(--p-accent); font-weight: 600; cursor: pointer; }
+.toast-action:hover { text-decoration: underline; }
 .toast-success { border-left-color: var(--p-ok); }
 .toast-error { border-left-color: var(--p-err); }
 .toast.hide { opacity: 0; transform: translateY(8px); }

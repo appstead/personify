@@ -2,8 +2,11 @@
 import * as catalog from '../catalog';
 import { isRecord, settingValue, str } from './json';
 import { hasStyle } from './style';
+import { sameValue } from './undo';
+import type { JournaledSettings } from './edits';
 import type { JsonObject } from './json';
 import type { AppearanceState, CustomRule, Scope, SettingState, SettingValue, SyntaxChange, SyntaxState, Target, TokenStyle } from './types';
+import type { SettingChange } from './undo';
 
 export const COLORS = 'workbench.colorCustomizations';
 export const TOKENS = 'editor.tokenColorCustomizations';
@@ -103,9 +106,10 @@ export function semanticStyle(style: TokenStyle): JsonObject {
 
 const EMPTY: Customization = { colors: {}, settings: {}, textMateRules: [], semanticRules: {} };
 
-export class Customizations {
+export class Customizations implements JournaledSettings {
   // Settings are read-modify-write; serializing writes keeps fast UI changes from overwriting each other.
   private queue: Promise<void> = Promise.resolve();
+  private journal: SettingChange[] = [];
 
   constructor(private readonly config: Config) {}
 
@@ -127,7 +131,24 @@ export class Customizations {
 
   // Every write changes settings.json and wakes every listener, so an unchanged value is not written.
   private async writeIfChanged(key: string, value: unknown, scope: Scope): Promise<void> {
-    if (JSON.stringify(this.readAt(key, scope)) !== JSON.stringify(value)) await this.config.write(key, value, scope);
+    const before = this.readAt(key, scope);
+    if (sameValue(before, value)) return;
+    await this.config.write(key, value, scope);
+    this.journal.push({ scope, key, before, after: clone(value) });
+  }
+
+  takeChanges(): readonly SettingChange[] {
+    const taken = this.journal;
+    this.journal = [];
+    return taken;
+  }
+
+  revert(changes: readonly SettingChange[]): Promise<void> {
+    return this.enqueue(async () => {
+      const moved = changes.find((c) => !sameValue(this.readAt(c.key, c.scope), c.after));
+      if (moved) throw new Error(`${moved.key} was changed outside Personify since then, so this step cannot be undone.`);
+      for (const c of [...changes].reverse()) await this.writeIfChanged(c.key, c.before, c.scope);
+    });
   }
 
   private async updateObject(key: string, target: Target, mutate: (blk: JsonObject) => void): Promise<void> {
@@ -254,7 +275,7 @@ export class Customizations {
 
   exportState(target: Target): Customization {
     const semBlk = this.blockAt(SEMANTIC, target);
-        const semanticRules: JsonObject = {};
+    const semanticRules: JsonObject = {};
     for (const [sel, value] of Object.entries(isRecord(semBlk.rules) ? semBlk.rules : {})) if (catalog.SEMANTIC_SELECTORS.has(sel)) semanticRules[sel] = value;
 
     const { colors, settings } = this.appearanceState(target);

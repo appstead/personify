@@ -2,49 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyEdit } from '../src/core/keybindings';
 import { BACKUP_SUFFIX, KeybindingsFile } from '../src/core/keybindingsFile';
-import type { FileSystem } from '../src/core/keybindingsFile';
-
-const fsError = (code: string): Error => Object.assign(new Error(code), { code });
-
-/** Files in memory; `links` maps a symlink to its target, `failRead` makes reading a path fail with that code. */
-class FakeFs implements FileSystem {
-  readonly files = new Map<string, string>();
-  readonly links = new Map<string, string>();
-  readonly failRead = new Map<string, string>();
-  readonly writes: string[] = [];
-  /** Resolves each read only on the next tick, so two updates would interleave without the queue. */
-  slow = false;
-
-  async readFile(file: string): Promise<string> {
-    if (this.slow) await new Promise((r) => setTimeout(r, 5));
-    const code = this.failRead.get(file);
-    if (code) throw fsError(code);
-    const text = this.files.get(this.links.get(file) ?? file);
-    if (text === undefined) throw fsError('ENOENT');
-    return text;
-  }
-  async writeFile(file: string, text: string): Promise<void> {
-    this.writes.push(file);
-    this.files.set(file, text);
-  }
-  async rename(from: string, to: string): Promise<void> {
-    const text = this.files.get(from);
-    if (text === undefined) throw fsError('ENOENT');
-    this.files.delete(from);
-    this.files.set(to, text);
-  }
-  async copyFile(from: string, to: string): Promise<void> {
-    const text = this.files.get(from);
-    if (text === undefined) throw fsError('ENOENT');
-    this.files.set(to, text);
-  }
-  async mkdir(): Promise<void> {}
-  async realpath(file: string): Promise<string> {
-    const target = this.links.get(file) ?? file;
-    if (!this.files.has(target)) throw fsError('ENOENT');
-    return target;
-  }
-}
+import { FakeFs } from './fakes';
 
 const FILE = '/u/keybindings.json';
 const add = (command: string) => (current: { text: string; list: unknown[] }): string => applyEdit(current.text, current.list, { op: 'add', command, key: 'a', when: '', args: undefined });

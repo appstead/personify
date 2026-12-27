@@ -52,6 +52,8 @@ interface State {
   snapshots: readonly SnapshotInfo[];
   /** The active theme's colors for each catalog token; null until the host sends them. */
   themeSyntax: { theme: string; items: Readonly<Record<string, TokenStyle>>; problem: ThemeProblem } | null;
+  /** What Undo would undo; null when there is nothing. */
+  undo: UndoInfo | null;
   /** When the panel opened, in epoch milliseconds; 0 until the host says. */
   sessionStart: number;
   filters: Record<FilterTab, string>;
@@ -78,6 +80,7 @@ export const S: State = {
   kbEdit: null,
   snapshots: [],
   themeSyntax: null,
+  undo: null,
   sessionStart: 0,
   filters: { appearance: '', syntax: '' },
   pending: new Set(),

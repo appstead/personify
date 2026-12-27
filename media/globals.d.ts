@@ -4,6 +4,7 @@ type HostMessage = import('../src/protocol').HostMessage;
 type ClientMessage = import('../src/protocol').ClientMessage;
 type PrefsView = import('../src/protocol').PrefsView;
 type ToastKind = import('../src/protocol').ToastKind;
+type UndoInfo = import('../src/protocol').UndoInfo;
 type ImportPreview = import('../src/protocol').ImportPreview;
 type ProfileDiff = import('../src/core/profile').ProfileDiff;
 type SnapshotInfo = import('../src/core/snapshots').SnapshotInfo;
