@@ -202,7 +202,7 @@ export class PersonifyPanel {
       syntax: this.customizations.syntaxState(target),
       overrides: this.customizations.overrides(target, activeTheme()),
       customizedThemes: this.customizations.customizedThemes(target.scope),
-      projectColor: currentProjectColor(this.customizations.appearanceState(PROJECT).colors),
+      projectColor: currentProjectColor(this.customizations.colorsAt(PROJECT)),
     });
   }
 
@@ -320,8 +320,8 @@ export class PersonifyPanel {
       }
       case 'projectColor': {
         const label = msg.color ? `Project color ${msg.color}` : 'Project color removed';
-        const { colors } = this.customizations.appearanceState(PROJECT);
-        await this.edit({ label }, () => this.customizations.setColors(PROJECT, projectColorChanges(colors, msg.color)));
+        const changes = projectColorChanges(this.customizations.colorsAt(PROJECT), msg.color);
+        await this.edit({ label }, () => this.customizations.setColors(PROJECT, changes));
         return this.toastWithUndo(label);
       }
       case 'clearTheme': {

@@ -172,6 +172,19 @@ test('a write that changes nothing is skipped', async () => {
   assert.equal(config.writes, 1);
 });
 
+test('counting the colors of a theme does not read the plain settings', async () => {
+  const { config, c } = setup();
+  for (const theme of ['A', 'B', 'C']) await c.setColors({ scope: 'user', theme }, { 'editor.background': '#111111' });
+  const read = config.read.bind(config);
+  const keys = new Set<string>();
+  config.read = (key, scope) => {
+    keys.add(key);
+    return read(key, scope);
+  };
+  assert.equal(c.customizedThemes('user').length, 3);
+  assert.deepEqual([...keys].sort(), [TOKENS, COLORS].sort());
+});
+
 test('semantic highlighting reports the value at the scope apart from the one that applies', async () => {
   const { config, c } = setup();
   await config.write(SEMANTIC_ENABLED, false, 'workspace');

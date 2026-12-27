@@ -210,13 +210,23 @@ export class Customizations implements JournaledSettings {
 
   // ---------- appearance ----------
 
-  appearanceState(target: Target): AppearanceState {
+  /** The catalog's colors written at `target`. */
+  colorsAt(target: Target): Record<string, string> {
     const blk = this.blockAt(COLORS, target);
     const colors: Record<string, string> = {};
     for (const key of catalog.COLOR_KEYS) {
       const value = blk[key];
       if (typeof value === 'string') colors[key] = value;
     }
+    return colors;
+  }
+
+  /** The rules named `personify:…` written at `target`. */
+  private rulesAt(target: Target): JsonObject[] {
+    return rulesOf(this.blockAt(TOKENS, target)).filter((r): r is JsonObject => isRecord(r) && !!nameOf(r)?.startsWith(RULE_PREFIX));
+  }
+
+  appearanceState(target: Target): AppearanceState {
     const settings: Record<string, SettingState> = {};
     for (const key of catalog.SETTING_KEYS) {
       settings[key] = {
@@ -225,7 +235,7 @@ export class Customizations implements JournaledSettings {
         def: settingValue(this.config.defaultValue(key)),
       };
     }
-    return { colors, settings };
+    return { colors: this.colorsAt(target), settings };
   }
 
   /** A null or empty color removes it. Keys outside the catalog are ignored. */
@@ -326,17 +336,17 @@ export class Customizations implements JournaledSettings {
   /** Values that win over what is or would be written at `target` while `theme` is active. */
   overrides(target: Target, theme: string): Overrides {
     const both = (key: string): ThemeAware => ({ user: this.config.read(key, 'user'), workspace: this.config.read(key, 'workspace'), theme });
-    const own = this.appearanceState(target);
+    const own = this.colorsAt(target);
     const appearance: Record<string, Override> = {};
     const colors = both(COLORS);
     for (const key of catalog.COLOR_KEYS) {
       const o = colorOverride(colors, target, key);
-      if (o && o.value !== own.colors[key]) appearance[key] = o;
+      if (o && o.value !== own[key]) appearance[key] = o;
     }
     if (target.scope === 'user') {
       for (const key of catalog.SETTING_KEYS) {
         const value = settingValue(this.config.read(key, 'workspace'));
-        if (value !== null && value !== own.settings[key]?.value) appearance[key] = { scope: 'workspace', block: null, reachable: true, value: String(value) };
+        if (value !== null && value !== settingValue(this.config.read(key, target.scope))) appearance[key] = { scope: 'workspace', block: null, reachable: true, value: String(value) };
       }
     }
     const syntax: Record<string, Override> = {};
@@ -353,8 +363,7 @@ export class Customizations implements JournaledSettings {
   // ---------- colors of one theme or another ----------
 
   private colorCount(target: Target): number {
-    const { colors, textMateRules } = this.exportState(target);
-    return Object.keys(colors).length + textMateRules.length;
+    return Object.keys(this.colorsAt(target)).length + this.rulesAt(target).length;
   }
 
   /** All themes first, then each theme that has colors of its own at `scope`. Blocks for several themes at once are left out: the panel cannot write them. */
@@ -389,16 +398,18 @@ export class Customizations implements JournaledSettings {
     const semanticRules: JsonObject = {};
     for (const [sel, value] of Object.entries(isRecord(semBlk.rules) ? semBlk.rules : {})) if (catalog.SEMANTIC_SELECTORS.has(sel)) semanticRules[sel] = value;
 
-    const { colors, settings } = this.appearanceState(target);
     const plainSettings: Record<string, SettingValue> = {};
-    for (const [key, s] of Object.entries(settings)) if (s.value !== null) plainSettings[key] = s.value;
+    for (const key of catalog.SETTING_KEYS) {
+      const value = settingValue(this.config.read(key, target.scope));
+      if (value !== null) plainSettings[key] = value;
+    }
     const semanticHighlighting = bool(this.config.read(SEMANTIC_ENABLED, target.scope));
     if (semanticHighlighting !== null) plainSettings[SEMANTIC_ENABLED] = semanticHighlighting;
 
     return {
-      colors,
+      colors: this.colorsAt(target),
       settings: plainSettings,
-      textMateRules: rulesOf(this.blockAt(TOKENS, target)).filter((r): r is JsonObject => isRecord(r) && !!nameOf(r)?.startsWith(RULE_PREFIX)),
+      textMateRules: this.rulesAt(target),
       semanticRules,
     };
   }
