@@ -3,6 +3,7 @@ import { conflictsOf, findConflicts } from '../src/core/conflicts.js';
 import { normalizeKey } from '../src/core/keys.js';
 import { RUN_COMMANDS, argsText, stepsOf } from '../src/core/sequence.js';
 import { wireArgsEditor } from './argsEditor.js';
+import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, targetOf, toast } from './dom.js';
 import { keyFromEvent, keyHtml } from './keyLabels.js';
 import { KB_FILTERS, S, debounce, isMac, send } from './state.js';
@@ -477,11 +478,9 @@ function openRecorder(seed: AddSeed | null): void {
   let chords: string[] = [...(seed?.chords ?? [])];
   // The first key pressed replaces what is there instead of extending it into a chord.
   let fresh = true;
-  const wrap = document.createElement('div');
-  wrap.className = 'modal-backdrop';
-  wrap.innerHTML = `
-    <div class="modal" role="dialog" aria-modal="true">
-      <h3>${seed?.row ? 'Change shortcut' : 'Add shortcut'}</h3>
+  const dialog = openDialog({
+    title: seed?.row ? 'Change shortcut' : 'Add shortcut',
+    body: `
       ${!seed
         ? `<label class="field"><span>Command</span><input type="text" class="text" id="rec-command" list="cmd-list" placeholder="Start typing a command id, e.g. workbench.action.files.save" spellcheck="false"></label><label class="check"><input type="checkbox" id="rec-several"> Run several commands, one after another</label>`
         : `<div class="field"><span>Command</span><div class="cmd-display"><b>${esc(seed.title)}</b><code>${esc(seed.command)}</code></div></div>`}
@@ -495,19 +494,21 @@ function openRecorder(seed: AddSeed | null): void {
       <div id="rec-args-box"></div>
       <div class="rec-conflicts"></div>
       <div class="modal-actions">
-        <button class="btn secondary" data-m="cancel">Cancel</button>
-        <button class="btn" data-m="save">Save</button>
-      </div>
-    </div>`;
-  document.body.appendChild(wrap);
+        <button class="btn secondary" data-d="cancel">Cancel</button>
+        <button class="btn" data-d="save">Save</button>
+      </div>`,
+    onAction: () => save(),
+    // There it stops the recording.
+    keepsEsc: () => document.activeElement === box,
+  });
 
-  const box = $('#rec-box', wrap);
-  const manual = $<HTMLInputElement>('#rec-manual', wrap);
-  const when = $<HTMLInputElement>('#rec-when', wrap);
-  const cmdInput = $opt<HTMLInputElement>('#rec-command', wrap);
+  const box = $('#rec-box', dialog);
+  const manual = $<HTMLInputElement>('#rec-manual', dialog);
+  const when = $<HTMLInputElement>('#rec-when', dialog);
+  const cmdInput = $opt<HTMLInputElement>('#rec-command', dialog);
   when.value = seed?.when ?? '';
-  const several = $opt<HTMLInputElement>('#rec-several', wrap);
-  const args = wireArgsEditor($('#rec-args-box', wrap), { args: seed?.args, sequence: seed?.command === RUN_COMMANDS });
+  const several = $opt<HTMLInputElement>('#rec-several', dialog);
+  const args = wireArgsEditor($('#rec-args-box', dialog), { args: seed?.args, sequence: seed?.command === RUN_COMMANDS });
   const command = (): string => (several?.checked ? RUN_COMMANDS : cmdInput ? cmdInput.value.trim() : (seed?.command ?? ''));
   several?.addEventListener('change', () => {
     cmdInput?.closest<HTMLElement>('.field')?.classList.toggle('hidden', several.checked);
@@ -521,7 +522,7 @@ function openRecorder(seed: AddSeed | null): void {
     box.classList.toggle('has-keys', Boolean(key));
     if (document.activeElement !== manual) manual.value = key;
     const others = conflictHtml(wouldConflict({ key, command: command(), when: when.value }, seed?.row ?? null));
-    $('.rec-conflicts', wrap).innerHTML = others ? `<div class="banner warn">${others}</div>` : '';
+    $('.rec-conflicts', dialog).innerHTML = others ? `<div class="banner warn">${others}</div>` : '';
   };
 
   box.addEventListener('focus', () => {
@@ -546,35 +547,26 @@ function openRecorder(seed: AddSeed | null): void {
   cmdInput?.addEventListener('input', update);
   when.addEventListener('input', update);
 
-  const close = (): void => {
-    wrap.remove();
-    document.removeEventListener('keydown', onDocKey, true);
-  };
-  const onDocKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && document.activeElement !== box) close();
-  };
-  document.addEventListener('keydown', onDocKey, true);
-  wrap.addEventListener('mousedown', (e) => {
-    if (e.target === wrap) close();
-  });
-  wrap.addEventListener('click', (e) => {
-    const m = targetOf(e)?.closest<HTMLElement>('[data-m]');
-    if (!m) return;
-    if (m.dataset.m === 'cancel') return close();
+  /** False, saying why, while something is missing. */
+  const save = (): boolean => {
+    const refuse = (why: string): false => {
+      toast(why, 'error');
+      return false;
+    };
     const key = chords.join(' ');
     const cmd = command();
     const w = when.value.trim();
-    if (!cmd) return toast('Choose a command first', 'error');
-    if (!key) return toast('Record or type a shortcut first', 'error');
+    if (!cmd) return refuse('Choose a command first');
+    if (!key) return refuse('Record or type a shortcut first');
     const parsed = args.read();
-    if (!parsed.ok) return toast(parsed.error, 'error');
+    if (!parsed.ok) return refuse(parsed.error);
     // The host confirms the save, or reports why it failed.
     const row = seed?.row;
     if (row?.source === 'user') kbOp({ op: 'update', entry: row.entry, command: cmd, key, when: w, args: parsed.value });
     else if (row?.source === 'default') kbOp({ op: 'replaceDefault', command: cmd, oldKey: row.key, oldWhen: row.when, key, when: w, args: parsed.value });
     else kbOp({ op: 'add', command: cmd, key, when: w, args: parsed.value });
-    close();
-  });
+    return true;
+  };
 
   update();
   (cmdInput ?? box).focus();

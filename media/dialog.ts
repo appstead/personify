@@ -7,10 +7,12 @@ interface DialogOpts {
   onAction: (action: string, dialog: HTMLElement) => boolean | void;
   onClose?: () => void;
   tone?: 'danger';
+  /** While it says yes, Esc is left to what has the focus. */
+  keepsEsc?: () => boolean;
 }
 
 /** A dialog over the panel: Esc and a click on the backdrop cancel; buttons carry data-d. */
-export function openDialog({ title, body, onAction, onClose, tone }: DialogOpts): HTMLElement {
+export function openDialog({ title, body, onAction, onClose, tone, keepsEsc }: DialogOpts): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
   wrap.innerHTML = `<div class="modal ${tone ?? ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3>${body}</div>`;
@@ -22,7 +24,7 @@ export function openDialog({ title, body, onAction, onClose, tone }: DialogOpts)
     onClose?.();
   };
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || keepsEsc?.()) return;
     e.stopPropagation();
     close();
   };
