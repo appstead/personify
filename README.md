@@ -27,6 +27,7 @@ Everything is written to the regular VS Code JSON files, nothing hidden:
 | Theme | user `settings.json` | `workbench.colorTheme`, only when you apply a setup or restore a snapshot that has a theme |
 
 - **Save to** chooses user settings or the workspace's `.vscode/settings.json`.
+- A snapshot puts workspace settings back only in the project it was taken in. One from version 0.2.0 does not say which that was, so it restores your user settings and shortcuts only.
 - Setups always use your user settings, and a project's color always goes to the workspace.
 - **Apply to → Current theme** nests values under `"[Theme name]"`.
 - `keybindings.json` is edited in place with comments kept; a copy `keybindings.json.personify-backup` is saved before the first change of each session.
