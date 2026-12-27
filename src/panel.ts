@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as catalog from './catalog';
-import { RULE_PREFIX, SEMANTIC_ENABLED, TOKENS } from './core/customizations';
+import { EMPTY, RULE_PREFIX, SEMANTIC_ENABLED, TOKENS } from './core/customizations';
 import { errorMessage } from './core/json';
 import { countLabel, settingLabel, tokenLabel } from './core/labels';
 import { importShortcuts, importedEntry } from './core/importShortcuts';
@@ -361,6 +361,9 @@ export class PersonifyPanel {
         return this.applyImport(msg);
       case 'importCancel':
         this.pendingImport = null;
+        return;
+      case 'resetPreview':
+        this.post({ type: 'resetPreview', diff: diffProfile(this.customizations.exportState(target), EMPTY, { replace: true }) });
         return;
       case 'resetAll':
         return this.resetAll();

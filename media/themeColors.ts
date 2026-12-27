@@ -72,7 +72,7 @@ function openCopyDialog(from: string | null): void {
     // An answer for a theme that is no longer chosen.
     if (preview.to !== toTheme(select.value)) return;
     changes = preview.diff.entries.length;
-    $('#copy-list', dialog).innerHTML = diffListHtml(preview.diff, 'Nothing to copy.');
+    $('#copy-list', dialog).innerHTML = diffListHtml(preview.diff, { none: 'Nothing to copy.' });
     sync();
   };
   select.addEventListener('change', ask);

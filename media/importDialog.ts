@@ -33,8 +33,8 @@ function shortcutHtml(s: ImportShortcut, checked: boolean): string {
 
 const ICON: Record<string, string> = { added: '+', changed: '~', removed: '−' };
 /** What a change of many settings would do, line by line. */
-export const diffListHtml = (diff: ProfileDiff, none: string): string => {
-  const shown = diff.entries.slice(0, 12);
+export const diffListHtml = (diff: ProfileDiff, { none, max = 12 }: { none: string; max?: number }): string => {
+  const shown = diff.entries.slice(0, max);
   const rows = shown
     .map((e) => `<div class="diff-row ${e.kind}"><i>${ICON[e.kind] ?? ''}</i><span class="diff-label">${esc(e.label)}</span><span class="diff-value">${e.from === null ? '' : `<code>${esc(e.from)}</code>`}${e.from !== null && e.to !== null ? ' → ' : ''}${e.to === null ? '' : `<code>${esc(e.to)}</code>`}</span></div>`)
     .join('');
@@ -87,7 +87,7 @@ export function openImportDialog(preview: ImportPreview): void {
   };
   const sync = (): void => {
     const diff = replace ? preview.replace : preview.merge;
-    $('#imp-list', dialog).innerHTML = diffListHtml(diff, 'The file has no colors, fonts or syntax rules.');
+    $('#imp-list', dialog).innerHTML = diffListHtml(diff, { none: 'The file has no colors, fonts or syntax rules.' });
     $('#imp-summary', dialog).textContent = summary(diff);
     $$('#imp-mode button', dialog).forEach((b) => b.classList.toggle('active', (b.dataset.mode === 'replace') === replace));
     $opt('#imp-kb-box', dialog)?.classList.toggle('hidden', !withShortcuts());

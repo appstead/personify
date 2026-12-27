@@ -11,7 +11,7 @@ import { computeKb, kbView, renderKbFile, renderKbRows, showCommand, wireHotkeys
 import { openImportDialog } from './importDialog.js';
 import { renderPalette, wirePalette } from './palette.js';
 import { PREVIEWS, PV_PROPS, themeVar } from './previews.js';
-import { renderSetup, renderSetups, renderSnapshots, wireProfiles } from './profiles.js';
+import { openResetDialog, renderSetup, renderSetups, renderSnapshots, wireProfiles } from './profiles.js';
 import type { SetupCounts } from './profiles.js';
 import { handleProjectColor, projectColorHtml, syncProjectColor } from './projectColor.js';
 import { paintToken, sampleHtml } from './sample.js';
@@ -1296,6 +1296,8 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
     case 'themes':
       S.themes = msg.list;
       return;
+    case 'resetPreview':
+      return openResetDialog(msg.diff);
     case 'copyPreview':
       return showCopyPreview(msg.preview);
     case 'themePreview':

@@ -127,7 +127,8 @@ export function semanticStyle(style: TokenStyle): JsonObject {
   return out;
 }
 
-const EMPTY: Customization = { colors: {}, settings: {}, textMateRules: [], semanticRules: {} };
+/** A customization of nothing: replacing with it is a reset. */
+export const EMPTY: Customization = { colors: {}, settings: {}, textMateRules: [], semanticRules: {} };
 
 export class Customizations implements JournaledSettings {
   // Settings are read-modify-write; serializing writes keeps fast UI changes from overwriting each other.

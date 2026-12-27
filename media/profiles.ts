@@ -1,5 +1,6 @@
 // The Profiles page: setups, snapshots, files and Reset.
 import { openDialog } from './dialog.js';
+import { diffListHtml } from './importDialog.js';
 import { $, $opt, esc, targetOf, toast } from './dom.js';
 import { S, flushPending, openSettings, send } from './state.js';
 import { renderThemeColors, themeColorsHtml, wireThemeColors } from './themeColors.js';
@@ -9,7 +10,6 @@ export interface SetupCounts {
   appearance: number;
   syntax: number;
 }
-let setup: SetupCounts = { hotkeys: 0, appearance: 0, syntax: 0 };
 
 export function wireProfiles(): void {
   const root = $('#tab-profiles');
@@ -46,7 +46,7 @@ export function wireProfiles(): void {
           </section>
           <section class="card danger-card">
             <h3>Reset Personify customizations</h3>
-            <p>Removes every color, font and syntax rule Personify wrote to the target in the top bar. A snapshot is taken first, so this can be undone.</p>
+            <p>Removes every color, font and syntax color you can change here from the settings that Save to names, also the ones you wrote by hand. You see the list first, and a snapshot is taken, so this can be undone.</p>
             <button class="btn danger" data-p="reset">Reset…</button>
           </section>
         </div>
@@ -81,7 +81,8 @@ export function wireProfiles(): void {
       case 'revert':
         return send({ type: 'revertSession' });
       case 'reset':
-        return openResetDialog();
+        flushPending();
+        return send({ type: 'resetPreview' });
       case 'settings':
         return openSettings();
       case 'keybindings':
@@ -95,7 +96,6 @@ export function wireProfiles(): void {
 }
 
 export function renderSetup(counts: SetupCounts): void {
-  setup = counts;
   const line = $opt('#setup-line');
   if (!line) return;
   const total = counts.hotkeys + counts.appearance + counts.syntax;
@@ -192,20 +192,17 @@ function confirmDelete(what: 'setup' | 'snapshot', name: string, run: () => void
   });
 }
 
-function openResetDialog(): void {
-  const n = setup.appearance + setup.syntax;
-  if (!n) return toast('Nothing to reset: Personify has not changed anything here');
+/** Asks before a reset, with everything it would remove. */
+export function openResetDialog(diff: ProfileDiff): void {
+  const n = diff.entries.length;
+  if (!n) return toast('Nothing to reset: nothing is customized here');
   const p = S.prefs;
   const target = p ? `${p.scope === 'workspace' ? 'workspace' : 'user'} settings${p.themeMode === 'current' ? ` for “${p.theme}”` : ''}` : 'settings';
   openDialog({
     title: 'Reset Personify customizations?',
     tone: 'danger',
-    body: `<p class="muted">This removes what Personify wrote to ${esc(target)}.</p>
-      <div class="dlg-list">
-        <div class="dlg-row"><span>Appearance<small>colors and fonts</small></span><b class="err-text">${setup.appearance}</b></div>
-        <div class="dlg-row"><span>Syntax colors<small>tokens and custom scopes</small></span><b class="err-text">${setup.syntax}</b></div>
-        <div class="dlg-row"><span>Shortcuts<small>keybindings.json is not touched</small></span><b class="muted">0</b></div>
-      </div>
+    body: `<p class="muted">This removes the following from ${esc(target)}, also what you wrote there by hand. Shortcuts are not touched.</p>
+      <div class="diff-list">${diffListHtml(diff, { none: '', max: n })}</div>
       <div class="dlg-note ok">↺ <b>A snapshot is taken first.</b> Undo it any time from Profiles & backup → Snapshots.</div>
       <div class="modal-actions"><button class="btn secondary" data-d="cancel">Cancel</button><button class="btn danger" data-d="reset">Reset ${n} customization${n === 1 ? '' : 's'}</button></div>`,
     onAction: (action) => {

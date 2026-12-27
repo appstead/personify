@@ -30,7 +30,7 @@ Everything is written to the regular VS Code JSON files, nothing hidden:
 - Setups always use your user settings, and a project's color always goes to the workspace.
 - **Apply to → Current theme** nests values under `"[Theme name]"`.
 - `keybindings.json` is edited in place with comments kept; a copy `keybindings.json.personify-backup` is saved before the first change of each session.
-- Settings you wrote by hand are never removed: Personify only touches its own rules and the keys it manages.
+- Personify only touches its own rules and the colors, settings and token kinds listed on its pages. **Reset**, importing with **Replace** and switching a setup clear those even when you wrote them by hand; the first two list what goes away, and all take a snapshot first. Everything else in your files stays as it is.
 
 ## Known limits
 

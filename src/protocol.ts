@@ -74,6 +74,8 @@ export type HostMessage =
   | { type: 'themes'; list: readonly ThemeInfo[] }
   | { type: 'copyPreview'; preview: CopyPreview }
   | { type: 'themePreview'; preview: ThemePreview }
+  /** What Reset would remove, from the settings that Save to names. */
+  | { type: 'resetPreview'; diff: ProfileDiff }
   | ({ type: 'keybindings' } & KeybindingsState)
   | { type: 'setups'; list: readonly SetupInfo[] }
   | { type: 'snapshots'; list: readonly SnapshotInfo[]; sessionStart: number }
@@ -118,6 +120,7 @@ export type ClientMessage =
   /** Applies the import the host last previewed. */
   | { type: 'importApply'; replace: boolean; /** Places in the file of the ones to add. */ shortcuts: number[]; convert: boolean }
   | { type: 'importCancel' }
+  | { type: 'resetPreview' }
   /** Confirmed in the panel; the host takes a snapshot first. */
   | { type: 'resetAll' }
   | { type: 'revertSession' }
@@ -240,6 +243,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const colors = record(changes.colors, (v) => str(v) || null);
       return { type: 'batch', label: str(raw.label) ?? '', changes: { colors, settings: record(changes.settings, settingValue), syntax: records(changes.syntax).flatMap(syntaxChange), custom: Array.isArray(changes.custom) ? records(changes.custom).flatMap(customRule) : null } };
     }
+    case 'resetPreview':
+      return { type: 'resetPreview' };
     case 'copyPreview':
       return { type: 'copyPreview', from: str(raw.from) || null, to: str(raw.to) || null };
     case 'copyTheme':

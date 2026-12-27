@@ -40,12 +40,24 @@ function ruleStyle(rule: JsonObject): string {
   return [str(s.foreground), str(s.fontStyle)].filter(Boolean).join(' ') || 'theme';
 }
 
+/** Semantic selector → the tokens it is written for: the name of their TextMate rule and their label. */
+const TOKENS_OF: ReadonlyMap<string, readonly { readonly rule: string; readonly label: string }[]> = (() => {
+  const out = new Map<string, { rule: string; label: string }[]>();
+  for (const lang of catalog.LANGUAGES) {
+    for (const item of lang.groups.flatMap((g) => g.items)) {
+      const token = { rule: `${RULE_PREFIX}${lang.id}/${item.id}`, label: `${lang.short} › ${item.label}` };
+      for (const selector of catalog.semanticSelectors(lang, item)) out.set(selector, [...(out.get(selector) ?? []), token]);
+    }
+  }
+  return out;
+})();
+
 const shown = (v: SettingValue): string => (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
 
 /**
  * What importing `incoming` over `current` would change, with the same rules as Customizations.importState:
- * Merge adds and overwrites, Replace also removes what the file does not have. Semantic rules travel with
- * their TextMate rule, so they are not listed twice.
+ * Merge adds and overwrites, Replace also removes what the file does not have. A semantic rule that travels with
+ * the TextMate rule of its token is not listed twice.
  */
 export function diffProfile(current: Customization, incoming: Customization, { replace }: { replace: boolean }): ProfileDiff {
   const entries: DiffEntry[] = [];
@@ -73,7 +85,15 @@ export function diffProfile(current: Customization, incoming: Customization, { r
       const name = str(r.name);
       return name?.startsWith(RULE_PREFIX) ? [[name, r] as const] : [];
     }));
-  compare({ cur: rules(current.textMateRules), next: rules(incoming.textMateRules), label: ruleLabel, text: ruleStyle });
+  const [curRules, nextRules] = [rules(current.textMateRules), rules(incoming.textMateRules)];
+  compare({ cur: curRules, next: nextRules, label: ruleLabel, text: ruleStyle });
+  const alone = (record: Readonly<JsonObject>): Map<string, SettingValue | JsonObject> =>
+    new Map(Object.entries(record).flatMap(([selector, v]) => {
+      const owners = TOKENS_OF.get(selector) ?? [];
+      const listed = owners.some((o) => curRules.has(o.rule) || nextRules.has(o.rule));
+      return owners.length && !listed && (typeof v === 'string' || isRecord(v)) ? [[selector, v] as const] : [];
+    }));
+  compare({ cur: alone(current.semanticRules), next: alone(incoming.semanticRules), label: (selector) => `${TOKENS_OF.get(selector)?.[0]?.label ?? selector} (semantic)`, text: (v) => (isRecord(v) ? ruleStyle({ settings: v }) : String(v)) });
   return { entries, same };
 }
 

@@ -556,16 +556,10 @@ kbd {
 .danger-card { padding: 8px 0 16px; border-color: color-mix(in srgb, var(--p-err) 45%, transparent); background: var(--p-err-soft); }
 .danger-card p { margin: 0 16px 12px; color: var(--p-fg2); line-height: 1.5; }
 .danger-card .btn { margin-left: 16px; }
-.err-text { color: var(--p-err); }
 
 /* dialogs */
 .modal.danger h3 { color: var(--p-fg); }
 .modal p { margin: 0 0 12px; }
-.dlg-list { border-top: 1px solid var(--p-border); }
-.dlg-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--p-border); }
-.dlg-row span { display: flex; flex-direction: column; gap: 2px; font-weight: 500; }
-.dlg-row small { font-weight: 400; font-size: 11px; color: var(--p-muted); font-family: var(--p-mono); }
-.dlg-row b { font-size: 16px; }
 .dlg-note { margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 12px; color: var(--p-fg2); }
 .dlg-note.ok { background: color-mix(in srgb, var(--p-ok) 12%, var(--p-bg)); }
 .dlg-note.ok b { color: var(--p-ok); }

@@ -80,7 +80,7 @@ test('export then import with replace restores exactly what Personify wrote', as
   assert.equal(config.read('editor.fontSize', 'user'), 15);
 });
 
-test('import with merge keeps what the profile does not mention; resetAll keeps hand-written settings', async () => {
+test('import with merge keeps what the profile does not mention; resetAll keeps what is not in the catalog', async () => {
   const { config, c } = setup();
   await config.write(COLORS, { 'editor.background': '#000000', 'my.own': '#123456' }, 'user');
   await c.importState(USER, { colors: { 'sideBar.background': '#111111' }, settings: {}, textMateRules: [], semanticRules: {} }, { replace: false });

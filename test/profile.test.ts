@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EMPTY } from '../src/core/customizations';
 import { diffProfile } from '../src/core/profile';
 import type { Customization } from '../src/core/customizations';
 
@@ -36,6 +37,14 @@ test('replace also lists what is removed because the file does not have it', () 
     { kind: 'removed', label: 'Sidebar › Background', from: '#16161e', to: null },
     { kind: 'removed', label: 'Custom scope source.ts entity.name.function', from: '#737aa2 italic', to: null },
   ]);
+});
+
+test('a semantic rule is listed only when no rule of its token is', () => {
+  const selector = 'function.declaration:typescript';
+  const semanticRules = { [selector]: { foreground: '#ff0000', bold: true }, 'someone.else:go': '#111111' };
+  const removed = (customization: Customization): (string | null)[][] => diffProfile(customization, EMPTY, { replace: true }).entries.map((e) => [e.label, e.from]);
+  assert.deepEqual(removed({ ...EMPTY, semanticRules }), [['JS / TS › Function declarations (semantic)', '#ff0000']]);
+  assert.deepEqual(removed({ ...EMPTY, semanticRules, textMateRules: [rule('personify:jsts/fn.decl', '#ff0000')] }), [['JS / TS › Function declarations', '#ff0000']]);
 });
 
 test('a profile identical to the current setup changes nothing', () => {
