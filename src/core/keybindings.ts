@@ -154,7 +154,11 @@ export function applyEdit(text: string, list: readonly unknown[], change: Keybin
       return append(text, entry(change));
     case 'update': {
       checkEntry(list, change.index, change.command);
-      return edit(edit(text, [change.index, 'key'], change.key), [change.index, 'when'], change.when || undefined);
+      const next = edit(edit(text, [change.index, 'key'], change.key), [change.index, 'when'], change.when || undefined);
+      const found = list[change.index];
+      // Untouched arguments keep the user's formatting and comments.
+      const same = isRecord(found) && JSON.stringify(found.args) === JSON.stringify(change.args);
+      return same ? next : edit(next, [change.index, 'args'], change.args);
     }
     case 'remove':
       checkEntry(list, change.index, change.command);

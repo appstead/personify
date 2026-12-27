@@ -166,7 +166,7 @@ export interface KeybindingsState {
 /** A change to keybindings.json. Edits by index re-check the command there, in case the file changed meanwhile. */
 export type KeybindingEdit =
   | { readonly op: 'add'; readonly command: string; readonly key: string; readonly when: string; readonly args: unknown }
-  | { readonly op: 'update'; readonly index: number; readonly command: string; readonly key: string; readonly when: string }
+  | { readonly op: 'update'; readonly index: number; readonly command: string; readonly key: string; readonly when: string; readonly args: unknown }
   | { readonly op: 'remove'; readonly index: number; readonly command: string }
   | { readonly op: 'disableDefault'; readonly command: string; readonly key: string; readonly when: string }
   | { readonly op: 'replaceDefault'; readonly command: string; readonly oldKey: string; readonly oldWhen: string; readonly key: string; readonly when: string; readonly args: unknown }

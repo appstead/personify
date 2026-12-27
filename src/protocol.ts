@@ -170,7 +170,7 @@ function keybindingEdit(raw: unknown): KeybindingEdit | null {
     case 'add':
       return { op: 'add', command, key, when, args: raw.args };
     case 'update':
-      return at === null ? null : { op: 'update', index: at, command, key, when };
+      return at === null ? null : { op: 'update', index: at, command, key, when, args: raw.args };
     case 'remove':
       return at === null ? null : { op: 'remove', index: at, command };
     case 'disableDefault':

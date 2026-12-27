@@ -64,7 +64,7 @@ test('add, disable and replace append entries; when and args only when set', () 
 
 test('update, remove and restore keep the comments and check the entry did not move', () => {
   const text = '[\n  // keep me\n  { "key": "a", "command": "x", "when": "w" },\n  { "key": "b", "command": "-y" }\n]';
-  const updated = applyEdit(text, parseKeybindings(text) ?? [], { op: 'update', index: 0, command: 'x', key: 'c', when: '' });
+  const updated = applyEdit(text, parseKeybindings(text) ?? [], { op: 'update', index: 0, command: 'x', key: 'c', when: '', args: undefined });
   assert.match(updated, /\/\/ keep me/);
   assert.deepEqual(parseKeybindings(updated), [{ key: 'c', command: 'x' }, { key: 'b', command: '-y' }]);
   assert.deepEqual(apply(text, { op: 'remove', index: 0, command: 'x' }), [{ key: 'b', command: '-y' }]);
@@ -104,4 +104,12 @@ test('addMissing appends only the entries the file does not have, each once', ()
   const { text: next, added } = addMissing(text, parseKeybindings(text) ?? [], [{ key: 'a', command: 'x' }, { key: 'b', command: 'y', args: 1 }, { key: 'b', command: 'y', args: 1 }]);
   assert.equal(added, 1);
   assert.deepEqual(parseKeybindings(next), [{ key: 'a', command: 'x' }, { key: 'b', command: 'y', args: 1 }]);
+});
+
+test('changing a shortcut writes its arguments only when they change', () => {
+  const text = '[{ "key": "a", "command": "x", "args": { /* mine */ "to":  "down" } }]';
+  const update = (args: unknown): string => applyEdit(text, parseKeybindings(text) ?? [], { op: 'update', index: 0, command: 'x', key: 'b', when: '', args });
+  assert.match(update({ to: 'down' }), /"args": \{ \/\* mine \*\/ "to": {2}"down" \}/);
+  assert.deepEqual(parseKeybindings(update({ to: 'up' })), [{ key: 'b', command: 'x', args: { to: 'up' } }]);
+  assert.deepEqual(parseKeybindings(update(undefined)), [{ key: 'b', command: 'x' }]);
 });

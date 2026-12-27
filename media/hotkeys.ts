@@ -1,6 +1,8 @@
 // The Hotkeys page: the table of shortcuts, changing one in its row, and the Add dialog.
 import { conflictsOf, findConflicts } from '../src/core/conflicts.js';
 import { normalizeKey } from '../src/core/keys.js';
+import { RUN_COMMANDS, argsText, stepsOf } from '../src/core/sequence.js';
+import { wireArgsEditor } from './argsEditor.js';
 import { $, $$, $opt, esc, targetOf, toast } from './dom.js';
 import { keyFromEvent, keyHtml } from './keyLabels.js';
 import { KB_FILTERS, S, debounce, isMac, send } from './state.js';
@@ -142,6 +144,14 @@ function badgeFor(r: ListRow): string {
 /** A row whose shortcut can be changed in place. */
 const editable = (r: ListRow): boolean => r.source === 'unbound' || !r.removed;
 
+/** What a shortcut passes to its command, or the commands it runs one after another. */
+function argsHtml(r: ListRow): string {
+  if (r.args === undefined) return '';
+  const steps = r.command === RUN_COMMANDS ? stepsOf(r.args) : null;
+  const text = steps ? steps.map((s) => S.kb?.commands.find((c) => c.id === s.command)?.title ?? s.command).join(' → ') : argsText(r.args);
+  return `<div class="kb-id" title="${esc(text)}">${steps ? '' : 'args '}${esc(text)}</div>`;
+}
+
 function kbRowHtml(r: ListRow): string {
   if (S.kbEdit?.rowId === r.id) return kbEditHtml(r, S.kbEdit);
   const btn = (action: string, label: string, title: string, cls = ''): string => `<button class="icon-btn ${cls}" data-kb="${action}" data-id="${esc(r.id)}" title="${esc(title)}">${label}</button>`;
@@ -162,7 +172,7 @@ function kbRowHtml(r: ListRow): string {
   const removed = r.source !== 'unbound' && r.removed;
   const key = editable(r) && r.source !== 'unbound' ? `<button class="kb-keys" data-kb="edit" data-id="${esc(r.id)}" title="Click to change">${keyHtml(r.key)}</button>` : keyHtml(r.key);
   return `<div class="kb-row ${removed ? 'removed' : ''} ${r.source === 'user' ? 'user' : ''}">
-    <div class="kb-cmd"><div class="kb-title">${esc(r.title)}</div><div class="kb-id">${esc(r.command)}</div></div>
+    <div class="kb-cmd"><div class="kb-title">${esc(r.title)}</div><div class="kb-id">${esc(r.command)}</div>${argsHtml(r)}</div>
     <div class="kb-key">${key}${conflicts.length ? `<div class="conflict">${conflictHtml(conflicts)}</div>` : ''}</div>
     <div class="kb-when">${r.when ? `<code>${esc(r.when)}</code>` : '<span class="muted">everywhere</span>'}</div>
     <div class="kb-src">${badgeFor(r)}</div>
@@ -180,7 +190,7 @@ function kbEditHtml(r: ListRow, edit: KbEdit): string {
     </div>
     <div class="kb-when"><input type="text" class="text" id="kb-rec-when" list="when-list" placeholder="everywhere" spellcheck="false" value="${esc(edit.when)}" aria-label="When"></div>
     <div class="kb-src">${badgeFor(r)}</div>
-    <div class="kb-actions"><button class="btn ghost" data-kb-edit="cancel">Cancel</button><button class="btn" data-kb-edit="save">Save</button></div>
+    <div class="kb-actions"><button class="btn ghost" data-kb-edit="more" title="Change its arguments or the commands it runs">Args…</button><button class="btn ghost" data-kb-edit="cancel">Cancel</button><button class="btn" data-kb-edit="save">Save</button></div>
   </div>`;
 }
 
@@ -224,10 +234,19 @@ function saveEdit(): void {
   if (!key) return toast('Press the new shortcut first', 'error');
   // The host confirms the save, or reports why it failed.
   if (row.source === 'unbound') kbOp({ op: 'add', command: row.command, key, when, args: undefined });
-  else if (row.source === 'user') kbOp({ op: 'update', index: row.index, command: row.command, key, when });
+  else if (row.source === 'user') kbOp({ op: 'update', index: row.index, command: row.command, key, when, args: row.args });
   else if (key !== row.key || when !== row.when) kbOp({ op: 'replaceDefault', command: row.command, oldKey: row.key, oldWhen: row.when, key, when, args: row.args });
   else toast('Nothing changed');
   endEdit();
+}
+
+/** Moves the edit from the row to the dialog, which has room for arguments. */
+function editInDialog(): void {
+  flushEditWhen();
+  const edit = S.kbEdit;
+  const row = edit ? findKbRow(edit.rowId) : undefined;
+  endEdit();
+  if (edit && row) openRecorder({ command: row.command, title: row.title, when: edit.when, args: row.args, chords: edit.chords, row });
 }
 
 function renderHotkeysShell(): void {
@@ -391,7 +410,7 @@ export function wireHotkeys(countsChanged: () => void): void {
     const useProfile = t.closest<HTMLElement>('[data-use-profile]')?.dataset.useProfile;
     if (useProfile) return send({ type: 'useProfile', id: useProfile });
     const editBtn = t.closest<HTMLElement>('[data-kb-edit]');
-    if (editBtn) return editBtn.dataset.kbEdit === 'save' ? saveEdit() : endEdit();
+    if (editBtn) return editBtn.dataset.kbEdit === 'save' ? saveEdit() : editBtn.dataset.kbEdit === 'more' ? editInDialog() : endEdit();
     const chip = t.closest<HTMLElement>('[data-filter-kb]');
     if (chip) {
       S.kbFilter = KB_FILTERS.find(([id]) => id === chip.dataset.filterKb)?.[0] ?? 'all';
@@ -421,7 +440,7 @@ export function wireHotkeys(countsChanged: () => void): void {
         if (editable(row)) startEdit(row);
         return;
       case 'add':
-        return openRecorder({ command: row.command, title: row.title, when: row.source === 'unbound' ? '' : row.when, args: row.args });
+        return openRecorder({ command: row.command, title: row.title, when: row.source === 'unbound' ? '' : row.when, args: row.args, chords: [], row: null });
       case 'remove':
         if (row.source === 'user') kbOp({ op: 'remove', index: row.index, command: row.command });
         else if (row.source === 'default') kbOp({ op: 'disableDefault', command: row.command, key: row.key, when: row.when });
@@ -441,22 +460,25 @@ interface AddSeed {
   title: string;
   when: string;
   args: unknown;
+  chords: readonly string[];
+  /** The shortcut being changed; null for a new one. */
+  row: ListRow | null;
 }
 /**
  * Dialog to add a shortcut: for a command the user picks, or (with a seed) another one for a known command.
- * Changing an existing shortcut happens in its row.
+ * It also changes a shortcut together with its arguments; keys alone are changed in the row.
  */
 function openRecorder(seed: AddSeed | null): void {
-  let chords: string[] = [];
+  let chords: string[] = [...(seed?.chords ?? [])];
   // The first key pressed replaces what is there instead of extending it into a chord.
   let fresh = true;
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
   wrap.innerHTML = `
     <div class="modal" role="dialog" aria-modal="true">
-      <h3>Add shortcut</h3>
+      <h3>${seed?.row ? 'Change shortcut' : 'Add shortcut'}</h3>
       ${!seed
-        ? `<label class="field"><span>Command</span><input type="text" class="text" id="rec-command" list="cmd-list" placeholder="Start typing a command id, e.g. workbench.action.files.save" spellcheck="false"></label>`
+        ? `<label class="field"><span>Command</span><input type="text" class="text" id="rec-command" list="cmd-list" placeholder="Start typing a command id, e.g. workbench.action.files.save" spellcheck="false"></label><label class="check"><input type="checkbox" id="rec-several"> Run several commands, one after another</label>`
         : `<div class="field"><span>Command</span><div class="cmd-display"><b>${esc(seed.title)}</b><code>${esc(seed.command)}</code></div></div>`}
       <div class="field">
         <span>Shortcut</span>
@@ -465,6 +487,7 @@ function openRecorder(seed: AddSeed | null): void {
         <input type="text" class="text" id="rec-manual" placeholder="…or type it, e.g. ${isMac() ? 'cmd+shift+k' : 'ctrl+shift+k'}" spellcheck="false">
       </div>
       <label class="field"><span>When <small class="muted">(optional context, e.g. editorTextFocus)</small></span><input type="text" class="text" id="rec-when" list="when-list" spellcheck="false"></label>
+      <div id="rec-args-box"></div>
       <div class="rec-conflicts"></div>
       <div class="modal-actions">
         <button class="btn secondary" data-m="cancel">Cancel</button>
@@ -478,14 +501,21 @@ function openRecorder(seed: AddSeed | null): void {
   const when = $<HTMLInputElement>('#rec-when', wrap);
   const cmdInput = $opt<HTMLInputElement>('#rec-command', wrap);
   when.value = seed?.when ?? '';
-  const command = (): string => (cmdInput ? cmdInput.value.trim() : (seed?.command ?? ''));
+  const several = $opt<HTMLInputElement>('#rec-several', wrap);
+  const args = wireArgsEditor($('#rec-args-box', wrap), { args: seed?.args, sequence: seed?.command === RUN_COMMANDS });
+  const command = (): string => (several?.checked ? RUN_COMMANDS : cmdInput ? cmdInput.value.trim() : (seed?.command ?? ''));
+  several?.addEventListener('change', () => {
+    cmdInput?.closest<HTMLElement>('.field')?.classList.toggle('hidden', several.checked);
+    args.setSequence(several.checked);
+    update();
+  });
 
   const update = (): void => {
     const key = chords.join(' ');
     $('.rec-keys', box).innerHTML = key ? keyHtml(key) : '';
     box.classList.toggle('has-keys', Boolean(key));
     if (document.activeElement !== manual) manual.value = key;
-    const others = conflictHtml(wouldConflict({ key, command: command(), when: when.value }, null));
+    const others = conflictHtml(wouldConflict({ key, command: command(), when: when.value }, seed?.row ?? null));
     $('.rec-conflicts', wrap).innerHTML = others ? `<div class="banner warn">${others}</div>` : '';
   };
 
@@ -531,8 +561,13 @@ function openRecorder(seed: AddSeed | null): void {
     const w = when.value.trim();
     if (!cmd) return toast('Choose a command first', 'error');
     if (!key) return toast('Record or type a shortcut first', 'error');
+    const parsed = args.read();
+    if (!parsed.ok) return toast(parsed.error, 'error');
     // The host confirms the save, or reports why it failed.
-    kbOp({ op: 'add', command: cmd, key, when: w, args: seed?.args });
+    const row = seed?.row;
+    if (row?.source === 'user') kbOp({ op: 'update', index: row.index, command: cmd, key, when: w, args: parsed.value });
+    else if (row?.source === 'default') kbOp({ op: 'replaceDefault', command: cmd, oldKey: row.key, oldWhen: row.when, key, when: w, args: parsed.value });
+    else kbOp({ op: 'add', command: cmd, key, when: w, args: parsed.value });
     close();
   });
 
