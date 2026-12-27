@@ -54,6 +54,7 @@ export class PersonifyPanel {
   /** What Revert session goes back to. */
   private readonly start: SessionStart;
   private watchedFile: string | undefined;
+  private disposed = false;
   /** When the panel opened: Revert session goes back to it. */
   private readonly sessionStart = Date.now();
   /** The profile last previewed, until the panel applies or cancels it. */
@@ -129,6 +130,7 @@ export class PersonifyPanel {
   }
 
   private dispose(): void {
+    this.disposed = true;
     PersonifyPanel.current = undefined;
     if (this.watchedFile) fs.unwatchFile(this.watchedFile);
     for (const timer of this.timers.values()) clearTimeout(timer);
@@ -153,7 +155,9 @@ export class PersonifyPanel {
     this.timers.set(name, setTimeout(fn, delay));
   }
 
+  // VS Code throws on any use of a closed panel's webview, and what was still loading then has nobody to show it to.
   private post(msg: HostMessage): void {
+    if (this.disposed) return;
     void this.panel.webview.postMessage(msg);
   }
 
@@ -230,6 +234,10 @@ export class PersonifyPanel {
     try {
       await this.handle(msg);
     } catch (e) {
+      if (this.disposed) {
+        void vscode.window.showErrorMessage(`Personify: ${errorMessage(e)}`);
+        return;
+      }
       this.toast(errorMessage(e), 'error');
       if (msg.type === 'kb') await this.pushKeybindings();
       else this.pushState();
