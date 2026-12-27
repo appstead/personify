@@ -1,13 +1,16 @@
 # Git discipline
 
-One commit = one logical change. No mixing refactor and feature.
+One commit = one logical change. No mixing refactor and feature. Steps that take several commands are skills: `switch-branch-commit` (`sbc`), `resolve-merge-conflicts` (`rmc`), `delete-merged-branches` (`dmmb`).
 
 - Format: `type(scope): short description`. `scope` is optional: the part it touches (`hotkeys`, `appearance`, `syntax`, `profiles`, `panel`, `release`). Older commits carry the scope `personify`, from the monorepo this repository came out of.
 - Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`. The type drives the release, so pick it deliberately (see below).
+- Summary: imperative, at most 72 characters. A body explains *why* when the diff does not.
 - No unrelated changes in one commit, even if small.
-- Before commit: `git diff --staged` — re-read exactly what goes in.
+- Before commit: `git diff --staged` — re-read exactly what goes in. Stage files deliberately, no blind `git add -A`.
+- Commit, push and open PRs only when the user asks.
 - Branches: `feat/short-name`, `fix/short-name`. Name reflects the task, not the person.
 - PR title is a Conventional Commit too: squash merge makes it the commit on `main`, and that commit decides the version.
+- Never force-push or rewrite history on `main`. On your own branch prefer `--force-with-lease`.
 
 ## GitHub account
 

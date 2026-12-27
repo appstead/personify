@@ -62,6 +62,7 @@ class KeybindingsFile {
 - Do not anticipate future requirements. Write code for today's task.
 - If a colleague won't understand the code in 30 seconds — simplify.
 - Complexity in the name of "flexibility" without a concrete need is the enemy.
+- Flat beats nested: early returns over deep `if` pyramids.
 - Function with 3+ positional arguments → replace with an options object. Easier to read at the call site, impossible to mix up order, easy to add fields without breaking the signature:
 
 ```typescript
@@ -116,6 +117,9 @@ export function createSnapshotIndex() {
 
 ### Disposables
 Anything that registers a listener, watcher or timer is pushed to `context.subscriptions` or returned as a `vscode.Disposable`. What lives as long as the panel is disposed with it (`PersonifyPanel.dispose`), and `activate` owns the panel (`PersonifyPanel.owner`). A resource with no owner leaks across window reloads.
+
+### Illegal states
+Make them impossible to write down: a union of the real cases (`DefaultRow | UserRow`, `ThemeProblem`) instead of flags that can contradict each other, matched exhaustively so a new case breaks the build.
 
 ### Inheritance
 Composition is usually the better choice over deep class hierarchies. Inheritance 2+ levels deep is a signal to reconsider the design.

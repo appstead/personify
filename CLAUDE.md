@@ -26,24 +26,80 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 
 **The panel** builds HTML from strings: everything that comes from the user, an extension or a file goes through `esc()`. The CSP allows only the extension's own styles and the script with the nonce: no inline styles or handlers. A page is rendered once, and a new state syncs values in place. Its colors come from the theme's `--vscode-*` variables. `extensionKind` is `ui`: in a remote window it runs on the local machine, where `keybindings.json` is.
 
-## Build
+## Commands
 
-Node 22.14 or newer. `npm ci`, then `npm run build | typecheck | lint | test`. TypeScript is strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), compiled by `tsc` to `dist/` (git-ignored, `main` is `./dist/extension.js`) in two passes: `tsconfig.json` for the host and tests, `tsconfig.webview.json` for the panel (`dist/media/main.js`). `npm test` builds, then runs `node --test dist/test/*.test.js`. F5 runs the extension in a development window (build first).
+Node 22.14 or newer. `npm ci` once after cloning (it also activates the git hook), then F5 to run the extension in a development window (build first).
+
+**Gates**: "run the gates" in a rule or a skill means exactly this list, in this order. CI (`ci.yml`) and releases (`release.yml`) are paused (`workflow_dispatch` only), so they run locally.
+
+| Gate | Command |
+|---|---|
+| typecheck | `npm run typecheck` |
+| lint | `npm run lint` |
+| build and test | `npm test` · one file: `npm run build && node --test dist/test/<name>.test.js` |
+
+TypeScript is strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), compiled by `tsc` to `dist/` (git-ignored, `main` is `./dist/extension.js`) in two passes: `tsconfig.json` for the host and tests, `tsconfig.webview.json` for the panel (`dist/media/main.js`).
 
 There is no bundler: `jsonc-parser` ships in the `.vsix` as `node_modules/jsonc-parser`. A new file in the root ends up in the `.vsix` unless `.vscodeignore` lists it.
 
-## Rules and skills
+## Workflow settings
 
-| File | Covers |
+The rules and skills read these values. Change them here, never inside a skill.
+
+| Setting | Value |
 |---|---|
-| `.claude/rules/git.md` | commit format, GitHub account, semantic-release behaviour (no manual version/CHANGELOG edits), no AI attribution |
-| `.claude/rules/typescript.md` | strict tsconfig, no `any`, the boundaries of this repo, branded IDs |
-| `.claude/rules/principles.md` | SOLID/KISS/DRY/YAGNI applied to the extension: thin `extension.ts`, injectable edges, disposables |
-| `.claude/skills/ts-performance` | extension-host hot paths: cheap activation, no `*Sync` in the host, bursts of settings changes, the keybindings list, panel messaging |
+| Default branch, remote | `main`, `origin` |
+| Protected branches | `main` |
+| Branch names | `feat/<short-name>`, `fix/<short-name>` |
+| Commit format | Conventional Commits, `type(scope): summary` (`rules/git.md`) |
+| AI attribution in commits and PRs | none |
+| Issue tracker | none; planned work is in `ROADMAP.md` |
+| Testing policy | `with-change`: a change of logic ships with a test |
+| Test placement | `test/<module>.test.ts` |
+| Coverage checker | none |
+| Versioning | by commit types, written by the release script, never by hand (`rules/versioning.md`) |
+| Reports and plans | `docs/audits/`, `docs/plans/` |
+| Human language | English for code, comments, UI text, commits and PRs |
 
-`principles.md` and `typescript.md` apply to every `.ts`. `ts-performance` is loaded only for the hot paths listed in its description, and readability wins elsewhere.
+## Rules
 
-The only git hook is husky's `commit-msg` (`.husky/commit-msg`), which strips AI-attribution trailers from commit messages. `npm install` activates it through the `prepare` script, so run it once after cloning. CI (`ci.yml`) and releases (`release.yml`) are paused (`workflow_dispatch` only): run the checks locally and verify PR titles by hand.
+Claude Code loads `.claude/rules/*.md` by itself; a rule with `paths:` loads only while matching files are in play. Other agents: read the matching files before a task.
+
+| Rule | Loaded | Covers |
+|---|---|---|
+| `ai-rules.md` | always | rule priority, how to work, facts over guesses, scope, safety, honest reporting |
+| `principles.md` | always | SOLID/KISS/DRY/YAGNI applied to the extension: thin `extension.ts`, injectable edges, disposables |
+| `typescript.md` | always | strict tsconfig, no `any`, the boundaries of this repo, branded IDs |
+| `refactoring.md` | always | refactor and feature apart |
+| `git.md` | always | commits, GitHub account, semantic-release behaviour, no AI attribution |
+| `comments.md` | source files | why-only comments, their length and form |
+| `errors.md` | source files | expected and unexpected failures, writes in a row |
+| `security.md` | source files, `package.json`, CI | what is untrusted, what may be written, the panel's HTML and CSP |
+| `testing.md` | `test/` | what is tested and what a good test is |
+| `versioning.md` | version files | which change is a patch, a minor or a major |
+
+Personal, machine-only preferences (git-ignored, optional; see `AI_PERSONAL_RULES.local.example.md`):
+@AI_PERSONAL_RULES.local.md
+
+## Skills
+
+`.claude/skills/<name>/SKILL.md`. A shorthand typed by the user runs its skill.
+
+| Shorthand | Skill | Does |
+|---|---|---|
+| `sbc` | `switch-branch-commit` | uncommitted work onto a new branch, in logical commits; no push |
+| `rmc` | `resolve-merge-conflicts` | resolves conflicts by intent, then runs the gates |
+| `dmmb` | `delete-merged-branches` | finds merged branches, deletes them after confirmation |
+| `ca [path]` | `code-audit` | read-only audit, as cards in `docs/audits/` |
+| `wt` | `write-tests` | the tests the current branch is missing, plan first |
+| `tp <task>`, `tpmd <task>` | `task-plan` | an implementation plan, in the chat or in `docs/plans/` |
+| `fix <bug>` | `bug-fix` | reproduce, failing test, root cause, minimal fix, report |
+| — | `large-refactoring` | a refactor in several steps with a safety checklist |
+| — | `ts-performance` | extension-host hot paths: activation, no `*Sync`, bursts of settings changes, the keybindings list, panel messaging |
+
+`ts-performance` is loaded only for the hot paths listed in its description; readability wins elsewhere.
+
+The only git hook is husky's `commit-msg` (`.husky/commit-msg`), which strips AI-attribution trailers. Verify PR titles by hand.
 
 ## Writing code
 
