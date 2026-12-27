@@ -6,6 +6,8 @@ import type { FileChange, SettingChange, UndoStep } from './undo';
 export interface JournaledSettings {
   /** What was written since the last call. */
   takeChanges(): readonly SettingChange[];
+  /** Throws when a value is no longer the one `changes` wrote. */
+  checkUnchanged(changes: readonly SettingChange[]): void;
   /** Puts back what `changes` replaced; throws, writing nothing, when a value is no longer the one they wrote. */
   revert(changes: readonly SettingChange[]): Promise<void>;
 }
@@ -13,6 +15,7 @@ export interface JournaledSettings {
 /** A file that notes how it was rewritten. */
 export interface JournaledFile {
   takeChange(): FileChange | null;
+  /** Throws, writing nothing, when the file is no longer as `change` left it. */
   revert(change: FileChange): Promise<void>;
 }
 
@@ -67,8 +70,10 @@ export class Edits {
       // Dropped first: a step that cannot be undone must not block the ones under it.
       this.stack.pop();
       try {
-        if (step.settings.length) await this.args.settings.revert(step.settings);
+        // Either half may refuse: the settings are checked before the file is written, and the file goes first.
+        this.args.settings.checkUnchanged(step.settings);
         if (step.file) await this.args.keybindings.revert(step.file);
+        if (step.settings.length) await this.args.settings.revert(step.settings);
       } finally {
         // Undoing is not a step of its own.
         this.args.settings.takeChanges();

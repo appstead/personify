@@ -72,6 +72,31 @@ test('a value changed outside Personify is not overwritten, and the steps under 
   assert.equal((await edits.undo())?.label, 'Background');
 });
 
+test('a step of settings and keybindings.json is undone as a whole or not at all', async () => {
+  const importing = async () => {
+    const s = setup();
+    s.fs.files.set(FILE, '[]');
+    await s.color('#111111');
+    await s.edits.run({ label: 'Import' }, async () => {
+      await s.settings.setSettings(USER, { 'editor.fontSize': 20 });
+      await s.keybindings.update(({ text, list }) => applyEdit(text, list, { op: 'add', command: 'x', key: 'a', when: '', args: undefined }));
+    });
+    return s;
+  };
+
+  const file = await importing();
+  file.fs.files.set(FILE, '[{ "key": "z", "command": "mine" }]');
+  await assert.rejects(file.edits.undo(), /keybindings.json was changed/);
+  assert.equal(file.config.read('editor.fontSize', 'user'), 20);
+  assert.equal((await file.edits.undo())?.label, 'Background');
+
+  const setting = await importing();
+  const written = setting.fs.files.get(FILE);
+  await setting.config.write('editor.fontSize', 30, 'user');
+  await assert.rejects(setting.edits.undo(), /editor.fontSize was changed/);
+  assert.equal(setting.fs.files.get(FILE), written);
+});
+
 test('what a failed edit had already written can be undone', async () => {
   const { config, settings, edits } = setup();
   const failing = edits.run({ label: 'Import' }, async () => {

@@ -162,10 +162,14 @@ export class Customizations implements JournaledSettings {
     return taken;
   }
 
+  checkUnchanged(changes: readonly SettingChange[]): void {
+    const moved = changes.find((c) => !sameValue(this.readAt(c.key, c.scope), c.after));
+    if (moved) throw new Error(`${moved.key} was changed outside Personify since then, so this step cannot be undone.`);
+  }
+
   revert(changes: readonly SettingChange[]): Promise<void> {
     return this.enqueue(async () => {
-      const moved = changes.find((c) => !sameValue(this.readAt(c.key, c.scope), c.after));
-      if (moved) throw new Error(`${moved.key} was changed outside Personify since then, so this step cannot be undone.`);
+      this.checkUnchanged(changes);
       for (const c of [...changes].reverse()) await this.writeIfChanged(c.key, c.before, c.scope);
     });
   }
