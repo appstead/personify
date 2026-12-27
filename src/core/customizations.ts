@@ -1,11 +1,13 @@
 // What Personify writes to settings: colors, plain settings and syntax rules, read and changed at one target.
 import * as catalog from '../catalog';
 import { isRecord, settingValue, str } from './json';
+import { colorOverride, ruleOverride } from './overrides';
 import { hasStyle } from './style';
 import { sameValue } from './undo';
 import type { JournaledSettings } from './edits';
 import type { JsonObject } from './json';
-import type { AppearanceState, CustomRule, Scope, SettingState, SettingValue, SyntaxChange, SyntaxState, Target, TokenStyle } from './types';
+import type { ThemeAware } from './overrides';
+import type { AppearanceState, CustomRule, Override, Overrides, Scope, SettingState, SettingValue, SyntaxChange, SyntaxState, Target, TokenStyle } from './types';
 import type { SettingChange } from './undo';
 
 export const COLORS = 'workbench.colorCustomizations';
@@ -269,6 +271,35 @@ export class Customizations implements JournaledSettings {
         setRules(blk, rules);
       })
     );
+  }
+
+  // ---------- what wins ----------
+
+  /** Values that win over what is or would be written at `target` while `theme` is active. */
+  overrides(target: Target, theme: string): Overrides {
+    const both = (key: string): ThemeAware => ({ user: this.config.read(key, 'user'), workspace: this.config.read(key, 'workspace'), theme });
+    const own = this.appearanceState(target);
+    const appearance: Record<string, Override> = {};
+    const colors = both(COLORS);
+    for (const key of catalog.COLOR_KEYS) {
+      const o = colorOverride(colors, target, key);
+      if (o && o.value !== own.colors[key]) appearance[key] = o;
+    }
+    if (target.scope === 'user') {
+      for (const key of catalog.SETTING_KEYS) {
+        const value = settingValue(this.config.read(key, 'workspace'));
+        if (value !== null && value !== own.settings[key]?.value) appearance[key] = { scope: 'workspace', block: null, reachable: true, value: String(value) };
+      }
+    }
+    const syntax: Record<string, Override> = {};
+    const tokens = both(TOKENS);
+    for (const lang of catalog.LANGUAGES) {
+      for (const item of lang.groups.flatMap((g) => g.items)) {
+        const o = ruleOverride(tokens, target, ruleName(lang.id, item.id));
+        if (o) syntax[`${lang.id}/${item.id}`] = o;
+      }
+    }
+    return { appearance, syntax };
   }
 
   // ---------- export / import / reset ----------

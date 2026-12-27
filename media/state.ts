@@ -42,6 +42,8 @@ interface State {
   appearance: AppearanceState | null;
   syntax: SyntaxState | null;
   custom: CustomRule[];
+  /** Values written elsewhere that win over the ones shown. */
+  overrides: Overrides;
   kb: KeybindingsState | null;
   kbFilter: KbFilter;
   kbQuery: string;
@@ -72,6 +74,7 @@ export const S: State = {
   appearance: null,
   syntax: null,
   custom: [],
+  overrides: { appearance: {}, syntax: {} },
   kb: null,
   kbFilter: 'all',
   kbQuery: '',

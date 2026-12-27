@@ -184,6 +184,7 @@ export class PersonifyPanel {
       prefs: { ...this.prefs, theme: activeTheme(), hasWorkspace },
       appearance: this.customizations.appearanceState(target),
       syntax: this.customizations.syntaxState(target),
+      overrides: this.customizations.overrides(target, activeTheme()),
     });
   }
 
@@ -285,7 +286,7 @@ export class PersonifyPanel {
         await vscode.window.showTextDocument(vscode.Uri.file(this.store.file), { viewColumn: vscode.ViewColumn.Beside });
         return;
       case 'openSettingsJson':
-        await vscode.commands.executeCommand(this.prefs.scope === 'workspace' ? 'workbench.action.openWorkspaceSettingsFile' : 'workbench.action.openSettingsJson');
+        await vscode.commands.executeCommand(msg.scope === 'workspace' ? 'workbench.action.openWorkspaceSettingsFile' : 'workbench.action.openSettingsJson');
         return;
       case 'openSample':
         return this.openSample(msg.langId);

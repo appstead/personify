@@ -3,7 +3,7 @@ import type { Area, Language } from './catalog/types';
 import type { JsonObject } from './core/json';
 import type { ProfileDiff } from './core/profile';
 import type { SnapshotId, SnapshotInfo } from './core/snapshots';
-import type { AppearanceState, CustomRule, KeybindingEdit, KeybindingsState, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
+import type { AppearanceState, CustomRule, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
 
 export interface PrefsView extends Prefs {
   /** The active color theme. */
@@ -40,7 +40,7 @@ export interface ImportPreview {
 export type HostMessage =
   | { type: 'init'; tab: Tab | null; platform: string; catalog: { areas: readonly Area[]; languages: readonly Language[] } }
   | { type: 'focusTab'; tab: Tab }
-  | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState }
+  | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState; overrides: Overrides }
   | ({ type: 'keybindings' } & KeybindingsState)
   | { type: 'snapshots'; list: readonly SnapshotInfo[]; sessionStart: number }
   /** What the active theme (plus the user's own token colors) gives each catalog token, by `langId/itemId`. */
@@ -69,7 +69,7 @@ export type ClientMessage =
   /** Edit the keybindings.json of this VS Code profile from now on. */
   | { type: 'useProfile'; id: string }
   | { type: 'openKeybindingsJson' }
-  | { type: 'openSettingsJson' }
+  | { type: 'openSettingsJson'; scope: Scope }
   | { type: 'openSample'; langId: string }
   | { type: 'inspectScope'; langId: string }
   | { type: 'export'; includeKeybindings: boolean }
@@ -146,7 +146,6 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'ready':
     case 'kbRefresh':
     case 'openKeybindingsJson':
-    case 'openSettingsJson':
     case 'import':
     case 'importCancel':
     case 'resetAll':
@@ -158,6 +157,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const id = str(raw.id);
       return id ? { type: 'restoreSnapshot', id: id as SnapshotId } : null;
     }
+    case 'openSettingsJson':
+      return { type: 'openSettingsJson', scope: parsePrefs(raw).scope };
     case 'prefs':
       return { type: 'prefs', ...parsePrefs(raw) };
     case 'setColors':

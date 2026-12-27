@@ -15,6 +15,24 @@ export interface Target {
   readonly theme: string | null;
 }
 
+/** A value written elsewhere that wins over the one at the target. */
+export interface Override {
+  readonly scope: Scope;
+  /** The key of the theme block it is in, e.g. `[Monokai]`; null for the values of all themes. */
+  readonly block: string | null;
+  /** False for a block that Save to and Apply to cannot name, e.g. `[*Dark*]`. */
+  readonly reachable: boolean;
+  /** null when it has no color, or when a workspace list only replaces the user's. */
+  readonly value: string | null;
+}
+
+export interface Overrides {
+  /** By color or setting key. */
+  readonly appearance: Readonly<Record<string, Override>>;
+  /** By `langId/itemId`. */
+  readonly syntax: Readonly<Record<string, Override>>;
+}
+
 /** What the catalog's settings hold: numbers, enum strings, font names and booleans. */
 export type SettingValue = string | number | boolean;
 

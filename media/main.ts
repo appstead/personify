@@ -100,6 +100,12 @@ function renderShell(): void {
     e.preventDefault();
     undo(null);
   });
+  $('main', app).addEventListener('click', (e) => {
+    const goto = targetOf(e)?.closest<HTMLElement>('[data-goto-scope]')?.dataset;
+    if (goto) return sendPrefs({ scope: goto.gotoScope === 'workspace' ? 'workspace' : 'user', themeMode: goto.gotoTheme === 'current' ? 'current' : 'all' });
+    const open = targetOf(e)?.closest<HTMLElement>('[data-open-settings]')?.dataset.openSettings;
+    if (open) openSettings(open === 'workspace' ? 'workspace' : 'user');
+  });
   wireAppearance();
   wireSyntax();
   wireHotkeys(updateCounts);
@@ -114,6 +120,24 @@ function undo(id: number | null): void {
   // A write still queued is the newest edit, so it goes out first and is what gets undone.
   flushPending();
   send({ type: 'undo', id });
+}
+
+const openSettings = (scope?: Scope): void => send({ type: 'openSettingsJson', scope: scope ?? S.prefs?.scope ?? 'user' });
+
+/** Says under a row's label that another place wins, and offers to go there. */
+function syncOverride(row: HTMLElement, o: Override | undefined): void {
+  const label = $('.row-label', row);
+  let el = $opt('.override', label);
+  if (!o) return el?.remove();
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'override';
+    label.appendChild(el);
+  }
+  const level = o.scope === 'workspace' ? 'workspace settings' : 'user settings';
+  const where = o.block === null ? level : `${o.block.slice(1, -1)} in ${level}`;
+  const go = o.reachable ? `<button class="link-btn" data-goto-scope="${o.scope}" data-goto-theme="${o.block === null ? 'all' : 'current'}">Go there</button>` : `<button class="link-btn" data-open-settings="${o.scope}">Open settings.json</button>`;
+  el.innerHTML = `<span>⚠ Overridden by ${esc(where)}${o.value === null ? '' : ` (<code>${esc(o.value)}</code>)`}</span>${go}`;
 }
 
 function syncUndo(): void {
@@ -544,6 +568,7 @@ function syncAppearance(): void {
   const { colors, settings } = S.appearance;
   for (const row of $$('#tab-appearance .row')) {
     const key = row.dataset.key ?? '';
+    syncOverride(row, S.overrides.appearance[key]);
     if (row.dataset.kind === 'color') {
       setColorCtl($opt('.color-ctl', row), colors[key] ?? null);
       row.classList.toggle('modified', Boolean(colors[key]));
@@ -689,7 +714,7 @@ function wireAppearance(): void {
     } else if (action.dataset.action === 'reset-area') {
       resetArea();
     } else if (action.dataset.action === 'open-settings-json') {
-      send({ type: 'openSettingsJson' });
+      openSettings();
     }
   });
 }
@@ -1048,6 +1073,7 @@ function syncSyntax(): void {
     setColorCtl(ctl, st?.fg ?? null);
     showThemeColor(ctl, S.themeSyntax?.items[key]?.fg ?? null);
     syncStyleButtons(row, st?.fontStyle ?? null);
+    syncOverride(row, S.overrides.syntax[key]);
     row.classList.toggle('modified', hasStyle(st));
   }
   const head = $opt('#syntax-source');
@@ -1320,7 +1346,7 @@ function wireProfiles(): void {
       case 'reset':
         return openResetDialog();
       case 'settings':
-        return send({ type: 'openSettingsJson' });
+        return openSettings();
       case 'keybindings':
         return send({ type: 'openKeybindingsJson' });
     }
@@ -1493,6 +1519,7 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       S.prefs = msg.prefs;
       S.appearance = msg.appearance;
       S.syntax = msg.syntax;
+      S.overrides = msg.overrides;
       const customBefore = S.custom.map((c) => c.id).join();
       mergeCustom(msg.syntax.custom);
       syncPrefs();
