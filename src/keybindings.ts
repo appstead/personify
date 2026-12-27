@@ -60,7 +60,8 @@ export class KeybindingStore {
   }
 
   get file(): string {
-    const custom = str(vscode.workspace.getConfiguration('personify').get<unknown>('keybindingsPath'));
+    // User settings only: a cloned repository's .vscode/settings.json must not choose which file is written.
+    const custom = str(vscode.workspace.getConfiguration('personify').inspect<unknown>('keybindingsPath')?.globalValue);
     if (custom) return custom.replace(/^~(?=$|[\\/])/, os.homedir());
     return path.join(this.userDir, 'keybindings.json');
   }

@@ -91,7 +91,7 @@
         "personify.keybindingsPath": {
           "type": "string",
           "default": "",
-          "description": "Absolute path to keybindings.json. Leave empty to detect it. The Hotkeys page sets this when you choose a VS Code profile there."
+          "description": "Absolute path to keybindings.json. Leave empty to detect it. The Hotkeys page sets this when you choose a VS Code profile there. Only your user settings count; a value in a workspace is ignored."
         }
       }
     }
