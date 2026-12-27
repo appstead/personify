@@ -36,5 +36,5 @@ Always-on for every `.ts`, not just in hot-path code. Performance-specific rules
 ## Extension specifics
 
 - `@types/vscode` is pinned to the same range as `engines.vscode`; do not use an API newer than that engine.
-- The panel script (`media/main.ts`) runs in the browser: DOM lib, no Node types, its own `tsconfig.webview.json`. It is a plain script, not a module: types come from `src/` through `media/globals.d.ts`, and nothing is imported at run time.
+- The panel script (`media/main.ts`) runs in the browser: DOM lib, no Node types, its own `tsconfig.webview.json`. It is loaded as ES modules without a bundler: a relative import needs its `.js`, types come from `src/` through `media/globals.d.ts`, and a module of `src/` that the page imports may itself import only other such modules, with `.js`.
 - Build output must match `package.json` `"main"`; source `.ts` and dev dependencies stay out of the `.vsix` (`.vscodeignore`). `jsonc-parser` ships in `node_modules`: there is no bundler.

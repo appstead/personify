@@ -1,6 +1,6 @@
 # personify
 
-Personify: a VS Code extension with one panel to customize hotkeys, sidebar / editor / terminal colors and fonts, and JS/TS and Go syntax colors. One package with one runtime dependency (`jsonc-parser`); a webview panel, four commands and a status bar button. What the user sees is described in `README.md`: keep it in step with the panel and the catalog.
+Personify: a VS Code extension with one panel to customize hotkeys, sidebar / editor / terminal / window colors and fonts, and syntax colors for eight languages. One package with one runtime dependency (`jsonc-parser`); a webview panel, five commands and a status bar button. What the user sees is described in `README.md`: keep it in step with the panel and the catalog.
 
 It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo with its history and release tags.
 
@@ -10,19 +10,22 @@ It moved here from the `github.com/yurii-bondar/vs-code-extensions` monorepo wit
 | `src/panel.ts` | `PersonifyPanel`: the one panel of the window, its HTML and CSP, the handler of its messages, import / export, snapshots |
 | `src/protocol.ts` | what the panel and the host send each other, and `parseClientMessage` |
 | `src/settings.ts` | VS Code settings behind the `Config` interface of `src/core/customizations.ts` |
+| `src/backups.ts`, `src/switchSetup.ts` | `Backups`: snapshots and saved setups, and switching to one with its theme; the Switch Setup command |
 | `src/keybindings.ts` | `KeybindingStore`: the user's `keybindings.json`, the default shortcuts and the command titles |
-| `src/themes.ts` | `ThemeReader`: finds the active theme's file and caches its syntax colors |
-| `src/catalog/` | plain data: what can be edited. `appearance.ts` (colors and settings), `syntax-jsts.ts` and `syntax-go.ts` (tokens, their scopes and the code sample) |
-| `src/core/` | pure logic with no `vscode` import: `customizations.ts` (what is written to settings), `keybindings.ts` and `keybindingsFile.ts` (rows, edits, the file on disk), `profile.ts`, `snapshots.ts`, `themeSyntax.ts`, `json.ts` (narrowing helpers), `types.ts` |
-| `media/main.ts`, `media/main.css` | the panel page; `media/globals.d.ts` brings it the types of `src/` |
+| `src/themes.ts` | the active and the installed themes; `ThemeReader` finds a theme's file and caches its colors |
+| `src/catalog/` | plain data: what can be edited. `appearance.ts` (colors and settings), `syntax-*.ts` (a language's tokens, their scopes and the code sample), `tokenKinds.ts` (which tokens mean the same across languages), `contrast.ts` (which background each text color is read on) |
+| `src/core/` | pure logic with no `vscode` import. What the page also imports (`keys`, `style`, `conflicts`, `search`, `color`, `palette`, `projectColor`, `takeTheme`, `sequence`, `fonts`) imports only other such modules, with `.js`. The rest: `customizations.ts` (what is written to settings), `keybindings.ts` and `keybindingsFile.ts` (rows, edits, the file on disk), `profile.ts`, `snapshots.ts`, `themeSyntax.ts`, `json.ts` (narrowing helpers), `types.ts` |
+| `media/` | the panel page, as ES modules: `main.ts` (shell, Appearance and Syntax), `state.ts` (state and messages), a module per page, dialog or control; `globals.d.ts` brings it the types of `src/` |
 | `test/` | `node --test` on `src/core/` and `src/protocol.ts` |
 | `scripts/release.mjs` | builds, versions and tags a release (`rules/git.md`) |
 
-**What Personify may write.** Only the color and setting keys of the catalog, semantic selectors of the catalog, and TextMate rules named `personify:…`; the panel and an imported profile are both held to that (`src/core/customizations.ts`). What the user wrote by hand is never removed. A new color, setting or token is one entry in `src/catalog/`; the panel draws it from there.
+**What Personify may write.** Only the color and setting keys of the catalog, semantic selectors of the catalog, and TextMate rules named `personify:…`; the panel and an imported profile are both held to that (`src/core/customizations.ts`). Two keys have a narrow method of their own: `workbench.colorTheme`, only when a setup is applied or a snapshot that holds a theme is restored, and `personify.keybindingsPath`, when a VS Code profile is chosen. What the user wrote by hand is never removed. A new color, setting or token is one entry in `src/catalog/`; the panel draws it from there.
 
 **`keybindings.json`** is edited as text with `jsonc-parser`, so comments and formatting survive. `KeybindingsFile` runs its writes one after another, writes a temporary file and renames it, follows a symlink, and saves a `.personify-backup` before the first write of a session. A file that could not be read or parsed is never overwritten. Edits by index check the command there again, in case the file changed meanwhile.
 
-**Snapshots.** Import, Reset, Revert session and Restore take one first (`takeSnapshot`), so each can be undone. They live in `globalState` under `personify.snapshots`, the last ten; the prefs are under `personify.prefs`. Values saved by older versions must keep loading (`parseSnapshots`, `parsePrefs`).
+**Undo.** Every edit runs inside `edits.run` (`src/core/edits.ts`), which records what it changed in the settings and in `keybindings.json` as one step. A write outside it cannot be undone. Many changes from the page go as one `batch` message.
+
+**Snapshots and setups.** What changes a lot (Import, Reset, Revert session, Restore, a setup, copying or clearing a theme's colors) takes a snapshot first (`takeSnapshot`). They live in `globalState`: `personify.snapshots` (the last ten, and the ones the user named), `personify.setups` and `personify.prefs`. Values saved by older versions must keep loading (`parseSnapshots`, `parseSetups`, `parsePrefs`). A setup is saved from and applied to the user settings, whatever Save to says; a project color always goes to the workspace.
 
 **The panel** builds HTML from strings: everything that comes from the user, an extension or a file goes through `esc()`. The CSP allows only the extension's own styles and the script with the nonce: no inline styles or handlers. A page is rendered once, and a new state syncs values in place. Its colors come from the theme's `--vscode-*` variables. `extensionKind` is `ui`: in a remote window it runs on the local machine, where `keybindings.json` is.
 

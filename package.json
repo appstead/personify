@@ -1,7 +1,7 @@
 {
   "name": "personify",
   "displayName": "Personify",
-  "description": "One friendly panel to customize hotkeys, sidebar/editor/terminal colors and fonts, and JS/TS/Go syntax colors.",
+  "description": "One friendly panel to customize hotkeys, sidebar/editor/terminal/window colors and fonts, and syntax colors for JS/TS, Go, Python, HTML, CSS, JSON, YAML and Markdown.",
   "icon": "media/icon.png",
   "version": "0.2.0",
   "publisher": "bondevn",
@@ -91,7 +91,7 @@
         "personify.keybindingsPath": {
           "type": "string",
           "default": "",
-          "description": "Absolute path to keybindings.json. Leave empty to detect it (set this when you use a non-default VS Code profile)."
+          "description": "Absolute path to keybindings.json. Leave empty to detect it. The Hotkeys page sets this when you choose a VS Code profile there."
         }
       }
     }
