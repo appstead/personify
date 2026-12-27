@@ -6,6 +6,7 @@ import { hasStyle } from '../src/core/style.js';
 import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorControl.js';
 import { syncContrast } from './contrast.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
+import { fontControlHtml, syncFontSample, wireFonts } from './fonts.js';
 import { computeKb, kbView, renderKbFile, renderKbRows, showCommand, wireHotkeys } from './hotkeys.js';
 import { openImportDialog } from './importDialog.js';
 import { renderPalette, wirePalette } from './palette.js';
@@ -22,7 +23,6 @@ import { openTakeDialog, showThemePreview } from './takeTheme.js';
 import { renderThemeColors, showCopyPreview } from './themeColors.js';
 
 const app = $('#app');
-const FONTS = ['Menlo', 'Monaco', 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Source Code Pro', 'Hack', 'IBM Plex Mono', 'Roboto Mono', 'Ubuntu Mono', 'Iosevka', 'Victor Mono', 'Consolas', 'Courier New', 'monospace'];
 const WHEN = ['editorTextFocus', 'editorFocus', '!editorReadonly', 'editorHasSelection', 'terminalFocus', 'explorerViewletFocus', 'filesExplorerFocus', 'sideBarFocus', 'panelFocus', 'inputFocus', 'textInputFocus', 'inQuickOpen', 'suggestWidgetVisible', 'findWidgetVisible', "editorLangId == 'typescript'", "editorLangId == 'javascript'", "editorLangId == 'go'"];
 
 // ---------- shell ----------
@@ -90,7 +90,6 @@ function renderShell(): void {
         </main>
       </div>
     </div>
-    <datalist id="font-list">${FONTS.map((f) => `<option value="${esc(f)}">`).join('')}</datalist>
     <datalist id="when-list">${WHEN.map((w) => `<option value="${esc(w)}">`).join('')}</datalist>
     <datalist id="scope-list">${catalogScopes().map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
     <datalist id="used-colors"></datalist>
@@ -303,10 +302,7 @@ function settingControl(item: SettingItem): string {
         ${item.unit ? `<span class="unit">${esc(item.unit)}</span>` : ''}
       </div>`;
     case 'font':
-      return `<div class="font-ctl">
-        <input type="text" class="text font-input" list="font-list" spellcheck="false">
-        <div class="font-sample">Aa Bb 0O il1 {} =&gt; !=</div>
-      </div>`;
+      return fontControlHtml;
     case 'enum':
       return `<select class="select"><option value="">Default</option>${item.options.map((o) => `<option value="${esc(String(o))}">${esc(shownValue(o))}</option>`).join('')}</select>`;
     case 'boolean':
@@ -509,7 +505,7 @@ function syncAppearance(): void {
     if (font) {
       if (document.activeElement !== font) font.value = own;
       font.placeholder = shown ? String(shown) : 'Same as editor';
-      $('.font-sample', row).style.fontFamily = font.value || (shown ? String(shown) : '');
+      syncFontSample(row, font.value || (shown ? String(shown) : ''));
     }
     const select = $opt<HTMLSelectElement>('.select', row);
     if (select) {
@@ -594,7 +590,7 @@ function wireAppearance(): void {
         setSetting(key, Number(t.value), 400);
       }
     } else if (t.classList.contains('font-input')) {
-      $('.font-sample', row).style.fontFamily = t.value;
+      syncFontSample(row, t.value);
       setSetting(key, t.value.trim() || null, 600);
     } else if (t.classList.contains('select') && e.type === 'change') {
       setSetting(key, enumValue(key, t.value), 0);
@@ -602,6 +598,7 @@ function wireAppearance(): void {
   };
   root.addEventListener('input', onInput);
   root.addEventListener('change', onInput);
+  wireFonts(root);
   // Hovering or focusing a setting outlines where it shows up in the preview.
   const onPoint = (e: Event): void => {
     const key = targetOf(e)?.closest<HTMLElement>('.row[data-key], .change[data-key]')?.dataset.key ?? '';
