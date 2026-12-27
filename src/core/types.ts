@@ -33,6 +33,12 @@ export interface Overrides {
   readonly syntax: Readonly<Record<string, Override>>;
 }
 
+/** How much Personify has set for one theme; null: for all of them. */
+export interface CustomizedTheme {
+  readonly theme: string | null;
+  readonly count: number;
+}
+
 /** What the catalog's settings hold: numbers, enum strings, font names and booleans. */
 export type SettingValue = string | number | boolean;
 

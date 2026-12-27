@@ -2,6 +2,7 @@
 import { openDialog } from './dialog.js';
 import { $, $opt, esc, targetOf, toast } from './dom.js';
 import { S, flushPending, openSettings, send } from './state.js';
+import { renderThemeColors, themeColorsHtml, wireThemeColors } from './themeColors.js';
 
 export interface SetupCounts {
   hotkeys: number;
@@ -31,6 +32,7 @@ export function wireProfiles(): void {
         <div class="card-head"><h3>Setups <small>Looks to switch between: the VS Code theme, colors, fonts and syntax colors from your user settings.</small></h3><button class="btn secondary" data-p="save-setup">Save as setup…</button></div>
         <div id="setup-list"></div>
       </section>
+      ${themeColorsHtml}
       <div class="profiles-grid">
         <section class="card">
           <div class="card-head"><h3>Snapshots <small>Taken before anything that changes a lot, so it can be undone.</small></h3><button class="btn secondary" data-p="save-snapshot">Take snapshot…</button></div>
@@ -86,8 +88,10 @@ export function wireProfiles(): void {
         return send({ type: 'openKeybindingsJson' });
     }
   });
+  wireThemeColors(root);
   renderSnapshots();
   renderSetups();
+  renderThemeColors();
 }
 
 export function renderSetup(counts: SetupCounts): void {

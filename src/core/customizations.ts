@@ -7,7 +7,7 @@ import { sameValue } from './undo';
 import type { JournaledSettings } from './edits';
 import type { JsonObject } from './json';
 import type { ThemeAware } from './overrides';
-import type { AppearanceState, CustomRule, Override, Overrides, Scope, SettingState, SettingValue, SyntaxChange, SyntaxState, Target, TokenStyle } from './types';
+import type { AppearanceState, CustomRule, CustomizedTheme, Override, Overrides, Scope, SettingState, SettingValue, SyntaxChange, SyntaxState, Target, TokenStyle } from './types';
 import type { SettingChange } from './undo';
 
 export const COLORS = 'workbench.colorCustomizations';
@@ -313,6 +313,38 @@ export class Customizations implements JournaledSettings {
       }
     }
     return { appearance, syntax };
+  }
+
+  // ---------- colors of one theme or another ----------
+
+  private colorCount(target: Target): number {
+    const { colors, textMateRules } = this.exportState(target);
+    return Object.keys(colors).length + textMateRules.length;
+  }
+
+  /** All themes first, then each theme that has colors of its own at `scope`. Blocks for several themes at once are left out: the panel cannot write them. */
+  customizedThemes(scope: Scope): CustomizedTheme[] {
+    const names = [COLORS, TOKENS].flatMap((key) => {
+      const root = this.config.read(key, scope);
+      return Object.keys(isRecord(root) ? root : {}).flatMap((k) => /^\[([^[\]*]+)\]$/.exec(k)?.[1] ?? []);
+    });
+    return [null, ...[...new Set(names)].sort()].flatMap((theme) => {
+      const count = this.colorCount({ scope, theme });
+      return count ? [{ theme, count }] : [];
+    });
+  }
+
+  /** The colors and rules at `target`, without the plain settings, which belong to no theme. */
+  exportColors(target: Target): Customization {
+    return { ...this.exportState(target), settings: {} };
+  }
+
+  copyColors(from: Target, to: Target): Promise<void> {
+    return this.importState(to, this.exportColors(from), { replace: false });
+  }
+
+  clearColors(target: Target): Promise<void> {
+    return this.importState(target, { ...EMPTY, settings: this.exportState(target).settings }, { replace: true });
   }
 
   // ---------- export / import / reset ----------

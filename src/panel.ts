@@ -14,7 +14,7 @@ import { snapshotInfo } from './core/snapshots';
 import { customizationRules, itemStyles } from './core/themeSyntax';
 import { parseClientMessage, parsePrefs } from './protocol';
 import { vscodeConfig } from './settings';
-import { THEME_NAME_KEYS, ThemeReader, activeTheme } from './themes';
+import { THEME_NAME_KEYS, ThemeReader, activeTheme, installedThemes } from './themes';
 import type { Backups, SessionStart } from './backups';
 import type { KeybindingStore } from './keybindings';
 import type { Customizations } from './core/customizations';
@@ -113,6 +113,7 @@ export class PersonifyPanel {
       null,
       this.disposables
     );
+    vscode.extensions.onDidChange(() => this.pushThemes(), null, this.disposables);
     this.watchKeybindings();
   }
 
@@ -192,6 +193,7 @@ export class PersonifyPanel {
       appearance: this.customizations.appearanceState(target),
       syntax: this.customizations.syntaxState(target),
       overrides: this.customizations.overrides(target, activeTheme()),
+      customizedThemes: this.customizations.customizedThemes(target.scope),
     });
   }
 
@@ -241,6 +243,7 @@ export class PersonifyPanel {
           platform: process.platform,
           catalog: { areas: catalog.AREAS, languages: catalog.LANGUAGES },
         });
+        this.pushThemes();
         this.pushState();
         this.pushBackups();
         this.pushUndo();
@@ -276,6 +279,29 @@ export class PersonifyPanel {
           if (syntax.length) await this.customizations.setSyntax(target, syntax);
         });
         return this.toastWithUndo(msg.label);
+      }
+      case 'copyPreview': {
+        const [from, to] = [msg.from, msg.to].map((theme) => this.customizations.exportColors({ ...target, theme }));
+        if (from && to) this.post({ type: 'copyPreview', preview: { to: msg.to, diff: diffProfile(to, from, { replace: false }) } });
+        return;
+      }
+      case 'copyTheme': {
+        const [from, to] = [{ ...target, theme: msg.from }, { ...target, theme: msg.to }];
+        const label = `Colors ${msg.move ? 'moved' : 'copied'} from ${msg.from ?? 'all themes'} to ${msg.to ?? 'all themes'}`;
+        await this.edit({ label }, async () => {
+          await this.services.backups.takeSnapshot(`Before copying colors to ${msg.to ?? 'all themes'}`);
+          await this.customizations.copyColors(from, to);
+          if (msg.move) await this.customizations.clearColors(from);
+        });
+        return this.toastWithUndo(label);
+      }
+      case 'clearTheme': {
+        const label = `Colors of ${msg.theme ?? 'all themes'} cleared`;
+        await this.edit({ label }, async () => {
+          await this.services.backups.takeSnapshot(`Before clearing the colors of ${msg.theme ?? 'all themes'}`);
+          await this.customizations.clearColors({ ...target, theme: msg.theme });
+        });
+        return this.toastWithUndo(label);
       }
       case 'undo':
         return this.undo(msg.id);
@@ -429,6 +455,10 @@ export class PersonifyPanel {
     await this.services.backups.revertTo(this.start, this.themeSwitches);
     await this.pushKeybindings();
     this.toastWithUndo('Reverted to the state when the panel was opened');
+  }
+
+  private pushThemes(): void {
+    this.post({ type: 'themes', list: installedThemes().map(({ name, label }) => ({ name, label })) });
   }
 
   private pushBackups(): void {

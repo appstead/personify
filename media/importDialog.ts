@@ -31,20 +31,22 @@ function shortcutHtml(s: ImportShortcut, checked: boolean): string {
   </label>`;
 }
 
+const ICON: Record<string, string> = { added: '+', changed: '~', removed: '−' };
+/** What a change of many settings would do, line by line. */
+export const diffListHtml = (diff: ProfileDiff, none: string): string => {
+  const shown = diff.entries.slice(0, 12);
+  const rows = shown
+    .map((e) => `<div class="diff-row ${e.kind}"><i>${ICON[e.kind] ?? ''}</i><span class="diff-label">${esc(e.label)}</span><span class="diff-value">${e.from === null ? '' : `<code>${esc(e.from)}</code>`}${e.from !== null && e.to !== null ? ' → ' : ''}${e.to === null ? '' : `<code>${esc(e.to)}</code>`}</span></div>`)
+    .join('');
+  const more = diff.entries.length - shown.length;
+  return `${rows}${more > 0 ? `<div class="diff-row muted"><i></i>and ${more} more</div>` : ''}${diff.same ? `<div class="diff-row same"><i>=</i>${diff.same} item${diff.same === 1 ? '' : 's'} already match</div>` : ''}${!diff.entries.length && !diff.same ? `<div class="diff-row muted">${esc(none)}</div>` : ''}`;
+};
+
 export function openImportDialog(preview: ImportPreview): void {
   let replace = false;
   let applied = false;
   let convert = preview.converted !== null;
   let chosen = new Set<number>();
-  const icon: Record<string, string> = { added: '+', changed: '~', removed: '−' };
-  const listHtml = (diff: ProfileDiff): string => {
-    const shown = diff.entries.slice(0, 12);
-    const rows = shown
-      .map((e) => `<div class="diff-row ${e.kind}"><i>${icon[e.kind] ?? ''}</i><span class="diff-label">${esc(e.label)}</span><span class="diff-value">${e.from === null ? '' : `<code>${esc(e.from)}</code>`}${e.from !== null && e.to !== null ? ' → ' : ''}${e.to === null ? '' : `<code>${esc(e.to)}</code>`}</span></div>`)
-      .join('');
-    const more = diff.entries.length - shown.length;
-    return `${rows}${more > 0 ? `<div class="diff-row muted"><i></i>and ${more} more</div>` : ''}${diff.same ? `<div class="diff-row same"><i>=</i>${diff.same} item${diff.same === 1 ? '' : 's'} already match</div>` : ''}${!diff.entries.length && !diff.same ? '<div class="diff-row muted">The file has no colors, fonts or syntax rules.</div>' : ''}`;
-  };
   const summary = (diff: ProfileDiff): string => {
     const by = (k: string): number => diff.entries.filter((e) => e.kind === k).length;
     return `${by('added')} added · ${by('changed')} changed · ${by('removed')} removed`;
@@ -85,7 +87,7 @@ export function openImportDialog(preview: ImportPreview): void {
   };
   const sync = (): void => {
     const diff = replace ? preview.replace : preview.merge;
-    $('#imp-list', dialog).innerHTML = listHtml(diff);
+    $('#imp-list', dialog).innerHTML = diffListHtml(diff, 'The file has no colors, fonts or syntax rules.');
     $('#imp-summary', dialog).textContent = summary(diff);
     $$('#imp-mode button', dialog).forEach((b) => b.classList.toggle('active', (b.dataset.mode === 'replace') === replace));
     $opt('#imp-kb-box', dialog)?.classList.toggle('hidden', !withShortcuts());

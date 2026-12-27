@@ -14,6 +14,7 @@ import { searchFieldHtml, wireSearch } from './search.js';
 import type { Place } from './search.js';
 import { S, TABS, cancelPending, flushPending, isMac, openSettings, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
+import { renderThemeColors, showCopyPreview } from './themeColors.js';
 
 const app = $('#app');
 const FONTS = ['Menlo', 'Monaco', 'SF Mono', 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Source Code Pro', 'Hack', 'IBM Plex Mono', 'Roboto Mono', 'Ubuntu Mono', 'Iosevka', 'Victor Mono', 'Consolas', 'Courier New', 'monospace'];
@@ -1249,6 +1250,8 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       S.appearance = msg.appearance;
       S.syntax = msg.syntax;
       S.overrides = msg.overrides;
+      S.customizedThemes = msg.customizedThemes;
+      renderThemeColors();
       const customBefore = S.custom.map((c) => c.id).join();
       mergeCustom(msg.syntax.custom);
       syncPrefs();
@@ -1275,6 +1278,11 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
     case 'setups':
       S.setups = msg.list;
       return renderSetups();
+    case 'themes':
+      S.themes = msg.list;
+      return;
+    case 'copyPreview':
+      return showCopyPreview(msg.preview);
     case 'themeSyntax':
       S.themeSyntax = { theme: msg.theme, items: msg.items, problem: msg.problem };
       return syncSyntax();

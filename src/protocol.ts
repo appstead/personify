@@ -4,7 +4,7 @@ import type { JsonObject } from './core/json';
 import type { ProfileDiff } from './core/profile';
 import type { SetupId, SetupInfo } from './core/setups';
 import type { SnapshotId, SnapshotInfo } from './core/snapshots';
-import type { AppearanceState, CustomRule, ImportShortcut, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
+import type { AppearanceState, CustomRule, CustomizedTheme, ImportShortcut, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
 
 export interface PrefsView extends Prefs {
   /** The active color theme. */
@@ -27,6 +27,20 @@ export interface Batch {
   readonly syntax: readonly SyntaxChange[];
 }
 
+/** What copying colors to another theme would change. */
+export interface CopyPreview {
+  /** null: all themes. */
+  readonly to: string | null;
+  readonly diff: ProfileDiff;
+}
+
+/** An installed color theme. */
+export interface ThemeInfo {
+  /** As settings spell it. */
+  readonly name: string;
+  readonly label: string;
+}
+
 /** What an import would do, for the panel to confirm before anything is written. */
 export interface ImportPreview {
   /** The file's name. */
@@ -41,7 +55,9 @@ export interface ImportPreview {
 export type HostMessage =
   | { type: 'init'; tab: Tab | null; platform: string; catalog: { areas: readonly Area[]; languages: readonly Language[] } }
   | { type: 'focusTab'; tab: Tab }
-  | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState; overrides: Overrides }
+  | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState; overrides: Overrides; customizedThemes: readonly CustomizedTheme[] }
+  | { type: 'themes'; list: readonly ThemeInfo[] }
+  | { type: 'copyPreview'; preview: CopyPreview }
   | ({ type: 'keybindings' } & KeybindingsState)
   | { type: 'setups'; list: readonly SetupInfo[] }
   | { type: 'snapshots'; list: readonly SnapshotInfo[]; sessionStart: number }
@@ -66,6 +82,10 @@ export type ClientMessage =
   | { type: 'batch'; label: string; changes: Batch }
   /** With an id: only when that step is still the last one. */
   | { type: 'undo'; id: number | null }
+  /** Between two themes at the current Save to; null: all themes. */
+  | { type: 'copyPreview'; from: string | null; to: string | null }
+  | { type: 'copyTheme'; from: string | null; to: string | null; move: boolean }
+  | { type: 'clearTheme'; theme: string | null }
   | { type: 'kb'; edit: KeybindingEdit }
   | { type: 'kbRefresh' }
   /** Edit the keybindings.json of this VS Code profile from now on. */
@@ -193,6 +213,12 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       const colors = record(changes.colors, (v) => str(v) || null);
       return { type: 'batch', label: str(raw.label) ?? '', changes: { colors, settings: record(changes.settings, settingValue), syntax: records(changes.syntax).flatMap(syntaxChange) } };
     }
+    case 'copyPreview':
+      return { type: 'copyPreview', from: str(raw.from) || null, to: str(raw.to) || null };
+    case 'copyTheme':
+      return { type: 'copyTheme', from: str(raw.from) || null, to: str(raw.to) || null, move: raw.move === true };
+    case 'clearTheme':
+      return { type: 'clearTheme', theme: str(raw.theme) || null };
     case 'undo':
       return { type: 'undo', id: index(raw.id) };
     case 'setCustom':

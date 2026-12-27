@@ -143,3 +143,21 @@ test('semantic highlighting reports the value at the scope apart from the one th
   await c.setSettings(USER, { [SEMANTIC_ENABLED]: true });
   assert.equal(config.read(SEMANTIC_ENABLED, 'user'), undefined, 'not a catalog setting');
 });
+
+test('colors move between themes without the plain settings, and other themes and rules by hand stay', async () => {
+  const config = new FakeConfig();
+  const c = new Customizations(config);
+  const all: Target = { scope: 'user', theme: null };
+  const dark: Target = { scope: 'user', theme: 'Dark+' };
+  config.values.user.set(COLORS, { 'my.own': '#123456', '[Light+]': { 'editor.background': '#ffffff' }, '[*Dark*]': { 'editor.background': '#000000' } });
+  await c.setColors(all, { 'editor.background': '#111111' });
+  await c.setSyntax(all, [{ langId: 'go', itemId: 'cmt', style: { fg: '#888888', fontStyle: null } }]);
+  await c.setSettings(all, { 'editor.fontSize': 20 });
+  assert.deepEqual(c.customizedThemes('user'), [{ theme: null, count: 2 }, { theme: 'Light+', count: 1 }]);
+
+  await c.copyColors(all, dark);
+  await c.clearColors(all);
+  assert.deepEqual(c.customizedThemes('user'), [{ theme: 'Dark+', count: 2 }, { theme: 'Light+', count: 1 }]);
+  assert.equal(config.read('editor.fontSize', 'user'), 20);
+  assert.deepEqual(config.read(COLORS, 'user'), { 'my.own': '#123456', '[Light+]': { 'editor.background': '#ffffff' }, '[*Dark*]': { 'editor.background': '#000000' }, '[Dark+]': { 'editor.background': '#111111' } });
+});
