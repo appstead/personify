@@ -9,7 +9,7 @@ import { EMPTY, RULE_PREFIX, SEMANTIC_ENABLED, TOKENS } from './core/customizati
 import { errorMessage } from './core/json';
 import { countLabel, settingLabel, tokenLabel } from './core/labels';
 import { importShortcuts, importedEntry } from './core/importShortcuts';
-import { diffProfile, parseProfile, profileFile, systemOf } from './core/profile';
+import { diffProfile, profileFile, readProfile, systemOf } from './core/profile';
 import { currentProjectColor, projectColorChanges } from './core/projectColor';
 import { setupInfo } from './core/setups';
 import { snapshotInfo } from './core/snapshots';
@@ -427,8 +427,8 @@ export class PersonifyPanel {
   private async importFile(): Promise<void> {
     const [uri] = (await vscode.window.showOpenDialog({ canSelectMany: false, filters: { 'Personify profile': ['json'] } })) ?? [];
     if (!uri) return;
-    const data = parseProfile(JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))));
-    if (!data) throw new Error('This file is not a Personify profile.');
+    const data = readProfile(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)));
+    if (!data) throw new Error('This file is not a Personify profile. Choose a file that Export profile… has saved.');
     const file = path.basename(uri.path);
     const here = systemOf(process.platform);
     const convertTo = data.system !== null && data.system !== here ? here : null;

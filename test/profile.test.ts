@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY } from '../src/core/customizations';
-import { diffProfile } from '../src/core/profile';
+import { diffProfile, readProfile } from '../src/core/profile';
 import type { Customization } from '../src/core/customizations';
 
 const rule = (name: string, foreground: string, fontStyle?: string): Record<string, unknown> => ({ name, scope: ['source.ts entity.name.function'], settings: fontStyle === undefined ? { foreground } : { foreground, fontStyle } });
@@ -51,4 +51,9 @@ test('a profile identical to the current setup changes nothing', () => {
   const diff = diffProfile(current, current, { replace: true });
   assert.deepEqual(diff.entries, []);
   assert.equal(diff.same, 6);
+});
+
+test('a file that is not JSON, or is JSON of something else, is not a profile', () => {
+  for (const text of ['', '{ "personify": 1,', 'plain text', '[]', '{ "colors": {} }']) assert.equal(readProfile(text), null, text);
+  assert.deepEqual(readProfile('{ "personify": 1, "settings": { "editor.fontSize": 14 } }')?.settings, { 'editor.fontSize': 14 });
 });

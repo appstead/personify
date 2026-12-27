@@ -133,3 +133,12 @@ export function parseProfile(raw: unknown): Profile | null {
   const keybindings = records(raw.keybindings).filter((kb) => typeof kb.command === 'string' && typeof kb.key === 'string');
   return { ...parseCustomization(raw), keybindings, system: profileSystem(str(raw.platform), keybindings) };
 }
+
+/** The profile in the text of a file; null when it is not one, or not JSON at all. */
+export function readProfile(text: string): Profile | null {
+  try {
+    return parseProfile(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
