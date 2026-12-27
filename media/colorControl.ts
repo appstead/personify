@@ -20,7 +20,7 @@ function normalizeHex(raw: string): string | null {
 export const colorControl = (attrs = ''): string => `
   <div class="color-ctl empty" ${attrs}>
     <label class="swatch" title="Pick a color"><input type="color" class="color-picker" tabindex="-1"><span class="swatch-fill"></span></label>
-    <input type="text" class="hex" placeholder="theme" spellcheck="false" maxlength="9" aria-label="Hex color">
+    <input type="text" class="hex" list="used-colors" placeholder="theme" spellcheck="false" maxlength="9" aria-label="Hex color">
   </div>`;
 
 export function setColorCtl(ctl: HTMLElement | null, value: string | null): void {

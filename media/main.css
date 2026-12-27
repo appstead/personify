@@ -502,6 +502,11 @@ kbd {
 .check { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 /* A card's title with a button beside it. */
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 16px; }
+.palette-row { display: grid; grid-template-columns: auto 90px 1fr; gap: 16px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--p-border-soft); font-size: 12.5px; }
+.palette-row:first-child { border-top: 0; }
+.palette-uses { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The browser's own arrow would cover the last digits. */
+.hex::-webkit-calendar-picker-indicator { display: none !important; }
 .setup-tip { padding: 10px 16px 14px; }
 .setup-card { padding: 8px 4px 14px; }
 .setup-card > h3 { font-size: 14px; padding-bottom: 2px; }

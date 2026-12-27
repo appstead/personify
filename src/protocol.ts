@@ -25,6 +25,8 @@ export interface Batch {
   readonly colors: Record<string, string | null>;
   readonly settings: Record<string, SettingValue | null>;
   readonly syntax: readonly SyntaxChange[];
+  /** Every custom rule, when any of them changes. */
+  readonly custom: readonly CustomRule[] | null;
 }
 
 /** What copying colors to another theme would change. */
@@ -211,7 +213,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'batch': {
       const changes = isRecord(raw.changes) ? raw.changes : {};
       const colors = record(changes.colors, (v) => str(v) || null);
-      return { type: 'batch', label: str(raw.label) ?? '', changes: { colors, settings: record(changes.settings, settingValue), syntax: records(changes.syntax).flatMap(syntaxChange) } };
+      return { type: 'batch', label: str(raw.label) ?? '', changes: { colors, settings: record(changes.settings, settingValue), syntax: records(changes.syntax).flatMap(syntaxChange), custom: Array.isArray(changes.custom) ? records(changes.custom).flatMap(customRule) : null } };
     }
     case 'copyPreview':
       return { type: 'copyPreview', from: str(raw.from) || null, to: str(raw.to) || null };

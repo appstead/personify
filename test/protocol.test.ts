@@ -65,10 +65,10 @@ test('import and snapshot messages carry only what they need', () => {
 });
 
 test('a batch keeps only well-formed changes, and an undo may name its step', () => {
-  assert.deepEqual(parseClientMessage({ type: 'batch', label: 'Reset', changes: { colors: { a: null }, settings: { b: {} }, syntax: [{}] } }), {
+  assert.deepEqual(parseClientMessage({ type: 'batch', label: 'Reset', changes: { colors: { a: null }, settings: { b: {} }, syntax: [{}], custom: 1 } }), {
     type: 'batch',
     label: 'Reset',
-    changes: { colors: { a: null }, settings: { b: null }, syntax: [] },
+    changes: { colors: { a: null }, settings: { b: null }, syntax: [], custom: null },
   });
   assert.deepEqual(parseClientMessage({ type: 'undo', id: 3 }), { type: 'undo', id: 3 });
   assert.deepEqual(parseClientMessage({ type: 'undo', id: 'x' }), { type: 'undo', id: null });

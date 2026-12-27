@@ -9,6 +9,7 @@ export const TABS: readonly { id: Tab; label: string; icon: string }[] = [
   { id: 'hotkeys', label: 'Hotkeys', icon: '⌘' },
   { id: 'appearance', label: 'Appearance', icon: 'Aa' },
   { id: 'syntax', label: 'Syntax colors', icon: '{}' },
+  { id: 'palette', label: 'My palette', icon: '◐' },
   { id: 'profiles', label: 'Profiles & backup', icon: '↕' },
 ];
 

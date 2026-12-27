@@ -2,7 +2,7 @@
 
 export type Scope = 'user' | 'workspace';
 export type ThemeMode = 'all' | 'current';
-export type Tab = 'hotkeys' | 'appearance' | 'syntax' | 'profiles';
+export type Tab = 'hotkeys' | 'appearance' | 'syntax' | 'palette' | 'profiles';
 
 export interface Prefs {
   readonly scope: Scope;

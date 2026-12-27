@@ -272,11 +272,12 @@ export class PersonifyPanel {
       case 'setCustom':
         return this.edit({ label: 'Custom scopes', group: 'custom' }, () => this.customizations.setCustom(target, msg.list));
       case 'batch': {
-        const { colors, settings, syntax } = msg.changes;
+        const { colors, settings, syntax, custom } = msg.changes;
         await this.edit({ label: msg.label }, async () => {
           if (Object.keys(colors).length) await this.customizations.setColors(target, colors);
           if (Object.keys(settings).length) await this.customizations.setSettings(target, settings);
           if (syntax.length) await this.customizations.setSyntax(target, syntax);
+          if (custom) await this.customizations.setCustom(target, custom);
         });
         return this.toastWithUndo(msg.label);
       }

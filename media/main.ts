@@ -7,6 +7,7 @@ import { syncContrast } from './contrast.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
 import { computeKb, kbView, renderKbFile, renderKbRows, showCommand, wireHotkeys } from './hotkeys.js';
 import { openImportDialog } from './importDialog.js';
+import { renderPalette, wirePalette } from './palette.js';
 import { PREVIEWS, PV_PROPS, themeVar } from './previews.js';
 import { renderSetup, renderSetups, renderSnapshots, wireProfiles } from './profiles.js';
 import type { SetupCounts } from './profiles.js';
@@ -53,6 +54,7 @@ function renderShell(): void {
           ${navGroupHtml('hotkeys', [])}
           ${navGroupHtml('appearance', areas)}
           ${navGroupHtml('syntax', langs)}
+          ${navGroupHtml('palette', [])}
           ${navGroupHtml('profiles', [])}
         </nav>
         <div class="session" id="session" title="Everything Personify has set">
@@ -87,6 +89,7 @@ function renderShell(): void {
     <datalist id="font-list">${FONTS.map((f) => `<option value="${esc(f)}">`).join('')}</datalist>
     <datalist id="when-list">${WHEN.map((w) => `<option value="${esc(w)}">`).join('')}</datalist>
     <datalist id="scope-list">${catalogScopes().map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
+    <datalist id="used-colors"></datalist>
     <datalist id="cmd-list"></datalist>`;
 
   $('.rail', app).addEventListener('click', (e) => {
@@ -118,6 +121,7 @@ function renderShell(): void {
   wireAppearance();
   wireSyntax();
   wireHotkeys(updateCounts);
+  wirePalette(openPlace);
   wireProfiles();
   wireSearch(openPlace);
   showTab(S.tab);
@@ -273,6 +277,7 @@ function updateCounts(): void {
   $('#session-title').textContent = total ? 'Applied live' : 'Theme defaults';
   $('#session-count').textContent = total ? `${total} customization${total === 1 ? '' : 's'}` : 'Edits apply instantly and can be undone.';
   renderSetup(totals);
+  renderPalette();
 }
 
 // ---------- appearance ----------
@@ -659,7 +664,7 @@ function resetArea(): void {
     }
   }
   if (!Object.keys(colors).length && !Object.keys(settings).length) return toast('Nothing to reset here');
-  send({ type: 'batch', label: `${area.title} reset to defaults`, changes: { colors, settings, syntax: [] } });
+  send({ type: 'batch', label: `${area.title} reset to defaults`, changes: { colors, settings, syntax: [], custom: null } });
   syncAppearance();
 }
 
@@ -1163,7 +1168,7 @@ function wireSyntax(): void {
             return { langId: lang.id, itemId: i.id, style: null };
           });
         if (!changes.length) return toast('Nothing to reset here');
-        send({ type: 'batch', label: `${lang.title} reset to theme colors`, changes: { colors: {}, settings: {}, syntax: changes } });
+        send({ type: 'batch', label: `${lang.title} reset to theme colors`, changes: { colors: {}, settings: {}, syntax: changes, custom: null } });
         return syncSyntax();
       }
       case 'open-sample':
