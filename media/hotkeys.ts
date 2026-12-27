@@ -1,4 +1,5 @@
 // The Hotkeys page: the table of shortcuts, changing one in its row, and the Add dialog.
+import { conflictsOf, findConflicts } from '../src/core/conflicts.js';
 import { normalizeKey } from '../src/core/keys.js';
 import { $, $$, $opt, esc, targetOf, toast } from './dom.js';
 import { keyFromEvent, keyHtml } from './keyLabels.js';
@@ -6,7 +7,8 @@ import { KB_FILTERS, S, debounce, isMac, send } from './state.js';
 import type { KbEdit, KbFilter } from './state.js';
 
 /** A keybinding row with what the table derives from it. */
-type ViewRow = KeybindingRow & { nk: string; removed: boolean; conflicts: ViewRow[] };
+type ViewRow = KeybindingRow & { nk: string; removed: boolean; conflicts: readonly RowConflict[] };
+type RowConflict = Conflict<Shortcut & { title: string }>;
 /** A command without a shortcut, shown under "Without shortcut". */
 interface CommandRow {
   source: 'unbound';
@@ -21,38 +23,36 @@ type ListRow = ViewRow | CommandRow;
 
 const commandRow = (command: string, title: string): CommandRow => ({ source: 'unbound', id: `c:${command}`, command, title, key: '', when: '', args: undefined });
 
-export let kbView: { rows: ViewRow[]; bound: Set<string>; withDefault: Set<string>; counts: Record<KbFilter, number> } = {
+export let kbView: { rows: ViewRow[]; /** Not removed, from the lowest priority to the highest. */ active: ViewRow[]; bound: Set<string>; withDefault: Set<string>; counts: Record<KbFilter, number> } = {
   rows: [],
+  active: [],
   bound: new Set(),
   withDefault: new Set(),
-  counts: { all: 0, changed: 0, conflicts: 0, removed: 0, unbound: 0 },
+  counts: { all: 0, changed: 0, conflicts: 0, allConflicts: 0, removed: 0, unbound: 0 },
 };
+
+/** Clashes between two defaults are VS Code's business, and there are many of them. */
+const isMyConflict = (r: ViewRow): boolean => r.source === 'user' && r.conflicts.length > 0;
 
 let cmdListHtml = '';
 
 export function computeKb(kb: KeybindingsState): void {
-  const rows = kb.rows
-    .map((r): ViewRow => ({ ...r, nk: normalizeKey(r.key), removed: r.removalIndex !== null, conflicts: [] }))
-    .sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
-  const groups = new Map<string, ViewRow[]>();
-  for (const r of rows) {
-    if (r.removed) continue;
-    const group = groups.get(r.nk);
-    if (group) group.push(r);
-    else groups.set(r.nk, [r]);
-  }
-  for (const r of rows) {
-    r.conflicts = r.removed ? [] : (groups.get(r.nk) ?? []).filter((o) => o !== r && o.command !== r.command && (o.when === r.when || !o.when || !r.when));
-  }
+  // As the host sends them: from the lowest priority to the highest.
+  const rows = kb.rows.map((r): ViewRow => ({ ...r, nk: normalizeKey(r.key), removed: r.removalIndex !== null, conflicts: [] }));
+  const active = rows.filter((r) => !r.removed);
+  for (const [row, conflicts] of findConflicts(active)) row.conflicts = conflicts;
+  rows.sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
   const bound = new Set(rows.filter((r) => !r.removed).map((r) => r.command));
   kbView = {
     rows,
+    active,
     bound,
     withDefault: new Set(rows.filter((r) => r.source === 'default').map((r) => r.command)),
     counts: {
       all: rows.length,
       changed: rows.filter((r) => r.source === 'user' || r.removed).length,
-      conflicts: rows.filter((r) => r.conflicts.length).length,
+      conflicts: rows.filter(isMyConflict).length,
+      allConflicts: rows.filter((r) => r.conflicts.length).length,
       removed: rows.filter((r) => r.removed).length,
       unbound: kb.commands.filter((c) => !bound.has(c.id)).length,
     },
@@ -84,7 +84,8 @@ function kbFiltered(kb: KeybindingsState): ListRow[] {
   const pick: Record<Exclude<KbFilter, 'unbound'>, (r: ViewRow) => boolean> = {
     all: () => true,
     changed: (r) => r.source === 'user' || r.removed,
-    conflicts: (r) => r.conflicts.length > 0,
+    conflicts: isMyConflict,
+    allConflicts: (r) => r.conflicts.length > 0,
     removed: (r) => r.removed,
   };
   return kbView.rows.filter((r) => pick[filter](r) && matches(r));
@@ -106,20 +107,29 @@ function recordStep(e: KeyboardEvent): RecordStep {
 /** The chords after a key press: a fresh recording or a finished two-step chord starts over. */
 const addChord = (chords: readonly string[], key: string, fresh: boolean): string[] => (fresh || chords.length >= 2 ? [key] : [...chords, key]);
 
-/** Active shortcuts of other commands on the same keys. */
-function sameKeys(key: string, command: string, self: ListRow | null): ViewRow[] {
-  if (!key) return [];
-  const nk = normalizeKey(key);
-  return kbView.rows.filter((r) => !r.removed && r.nk === nk && r.command !== command && r !== self);
+/** The conflicts of a shortcut being recorded: it keeps the place of the row it changes in keybindings.json, or goes to the end. */
+function wouldConflict(shortcut: Shortcut, self: ListRow | null): RowConflict[] {
+  const at = self?.source === 'user' ? kbView.active.findIndex((r) => r === self) : -1;
+  // Changing a default switches the old one off, so it does not count.
+  const others = at < 0 ? { below: kbView.active.filter((r) => r !== self), above: [] } : { below: kbView.active.slice(0, at), above: kbView.active.slice(at + 1) };
+  return conflictsOf<Shortcut & { title: string }>({ ...shortcut, title: '' }, others);
 }
 
-const alsoRuns = (others: readonly ViewRow[]): string =>
-  others.length
-    ? `⚠ Also runs ${others
-        .slice(0, 2)
-        .map((o) => `<b>${esc(o.title)}</b>${o.when ? ` <span class="muted">(when ${esc(o.when)})</span>` : ''}`)
-        .join(', ')}${others.length > 2 ? ` and ${others.length - 2} more` : ''}`
-    : '';
+const OUTCOMES: readonly (readonly [RowConflict['outcome'], (names: string) => string])[] = [
+  ['loses', (names) => `⚠ Does not run: ${names} comes first`],
+  ['depends', (names) => `⚠ Depends on the context: shares keys with ${names}`],
+  ['wins', (names) => `Runs instead of ${names}`],
+];
+
+/** Which of the shortcuts that share keys runs, one line per outcome. */
+function conflictHtml(conflicts: readonly RowConflict[]): string {
+  return OUTCOMES.flatMap(([outcome, line]) => {
+    const found = conflicts.filter((c) => c.outcome === outcome);
+    if (!found.length) return [];
+    const names = found.slice(0, 2).map(({ other, chord }) => `<b>${esc(other.title)}</b>${chord ? ` ${keyHtml(other.key)}` : ''}${other.when ? ` <span class="muted">(when ${esc(other.when)})</span>` : ''}`);
+    return `<div class="${outcome === 'wins' ? 'muted' : ''}">${line(names.join(', ') + (found.length > 2 ? ` and ${found.length - 2} more` : ''))}</div>`;
+  }).join('');
+}
 
 // ---------- rows ----------
 
@@ -153,7 +163,7 @@ function kbRowHtml(r: ListRow): string {
   const key = editable(r) && r.source !== 'unbound' ? `<button class="kb-keys" data-kb="edit" data-id="${esc(r.id)}" title="Click to change">${keyHtml(r.key)}</button>` : keyHtml(r.key);
   return `<div class="kb-row ${removed ? 'removed' : ''} ${r.source === 'user' ? 'user' : ''}">
     <div class="kb-cmd"><div class="kb-title">${esc(r.title)}</div><div class="kb-id">${esc(r.command)}</div></div>
-    <div class="kb-key">${key}${conflicts.length ? `<div class="conflict">${alsoRuns(conflicts)}</div>` : ''}</div>
+    <div class="kb-key">${key}${conflicts.length ? `<div class="conflict">${conflictHtml(conflicts)}</div>` : ''}</div>
     <div class="kb-when">${r.when ? `<code>${esc(r.when)}</code>` : '<span class="muted">everywhere</span>'}</div>
     <div class="kb-src">${badgeFor(r)}</div>
     <div class="kb-actions">${actions}</div>
@@ -183,7 +193,7 @@ function syncEdit(): void {
   $('.rec-keys', box).innerHTML = key ? keyHtml(key) : '';
   box.classList.toggle('has-keys', Boolean(key));
   const row = findKbRow(edit.rowId) ?? null;
-  $('#kb-rec-conflicts').innerHTML = row ? alsoRuns(sameKeys(key, row.command, row)) : '';
+  $('#kb-rec-conflicts').innerHTML = row ? conflictHtml(wouldConflict({ key, command: row.command, when: $<HTMLInputElement>('#kb-rec-when').value }, row)) : '';
 }
 
 function startEdit(row: ListRow): void {
@@ -289,7 +299,7 @@ export function renderKbRows(): void {
   const banner = $('#kb-conflicts');
   banner.classList.toggle('hidden', !conflicts || S.kbFilter === 'conflicts');
   banner.innerHTML = conflicts
-    ? `<span>⚠ <b>${conflicts} shortcut${conflicts === 1 ? '' : 's'} share${conflicts === 1 ? 's' : ''} keys with another command in an overlapping context.</b> <span class="muted">Only one of them runs.</span></span><button class="link-btn" data-filter-kb="conflicts">Show conflicts →</button>`
+    ? `<span>⚠ <b>${conflicts} of your shortcuts share${conflicts === 1 ? 's' : ''} keys with another command.</b> <span class="muted">The list says which one runs.</span></span><button class="link-btn" data-filter-kb="conflicts">Show →</button>`
     : '';
   for (const [id, n] of Object.entries(kbView.counts)) {
     const el = $opt(`[data-kbcount="${id}"]`);
@@ -319,6 +329,7 @@ export function wireHotkeys(countsChanged: () => void): void {
   const root = $('#tab-hotkeys');
   root.addEventListener('input', (e) => {
     const t = e.target;
+    if (t instanceof HTMLInputElement && t.id === 'kb-rec-when') return syncEdit();
     if (!(t instanceof HTMLInputElement) || t.id !== 'kb-search') return;
     S.kbQuery = t.value;
     S.kbLimit = 200;
@@ -463,7 +474,7 @@ function openRecorder(seed: AddSeed | null): void {
     $('.rec-keys', box).innerHTML = key ? keyHtml(key) : '';
     box.classList.toggle('has-keys', Boolean(key));
     if (document.activeElement !== manual) manual.value = key;
-    const others = alsoRuns(sameKeys(key, command(), null));
+    const others = conflictHtml(wouldConflict({ key, command: command(), when: when.value }, null));
     $('.rec-conflicts', wrap).innerHTML = others ? `<div class="banner warn">${others}</div>` : '';
   };
 
@@ -486,7 +497,8 @@ function openRecorder(seed: AddSeed | null): void {
     chords = manual.value.trim() ? manual.value.trim().toLowerCase().split(/\s+/) : [];
     update();
   });
-  if (cmdInput) cmdInput.addEventListener('input', update);
+  cmdInput?.addEventListener('input', update);
+  when.addEventListener('input', update);
 
   const close = (): void => {
     wrap.remove();

@@ -10,13 +10,14 @@ export const TABS: readonly { id: Tab; label: string; icon: string }[] = [
   { id: 'profiles', label: 'Profiles & backup', icon: '↕' },
 ];
 
-export type KbFilter = 'all' | 'changed' | 'conflicts' | 'removed' | 'unbound';
+export type KbFilter = 'all' | 'changed' | 'conflicts' | 'allConflicts' | 'removed' | 'unbound';
 export const KB_FILTERS: readonly (readonly [KbFilter, string])[] = [
   ['all', 'All'],
   ['changed', 'Changed by me'],
-  ['conflicts', 'Conflicts'],
+  ['conflicts', 'My conflicts'],
   ['removed', 'Removed'],
   ['unbound', 'Without shortcut'],
+  ['allConflicts', 'All conflicts'],
 ];
 export type FilterTab = 'appearance' | 'syntax';
 
