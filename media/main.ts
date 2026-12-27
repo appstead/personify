@@ -1,7 +1,9 @@
 // Personify webview. Structure is rendered once per view; incoming state only syncs values in place
 // so typing and color dragging never lose focus.
+import { TEXT_ON } from '../src/catalog/contrast.js';
 import { hasStyle } from '../src/core/style.js';
 import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorControl.js';
+import { syncContrast } from './contrast.js';
 import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
 import { computeKb, kbView, renderKbFile, renderKbRows, showCommand, wireHotkeys } from './hotkeys.js';
@@ -477,6 +479,8 @@ function syncAppearance(): void {
     if (row.dataset.kind === 'color') {
       setColorCtl($opt('.color-ctl', row), colors[key] ?? null);
       row.classList.toggle('modified', Boolean(colors[key]));
+      const on = TEXT_ON[key];
+      syncContrast(row, on ? { ...on, key, own: colors[key] ?? null, inherited: null } : null);
       continue;
     }
     const st = settings[key] ?? { value: null, effective: null, def: null };
@@ -615,6 +619,8 @@ function wireAppearance(): void {
       if (key) showSettingRow(key);
       return;
     }
+    const fix = t.closest<HTMLElement>('[data-fix]')?.dataset.fix;
+    if (fix) return setColor(t.closest<HTMLElement>('.row')?.dataset.key ?? '', fix);
     const segBtn = t.closest<HTMLElement>('.seg button');
     if (segBtn) {
       const v = segBtn.dataset.val;
@@ -956,6 +962,7 @@ function syncCustom(): void {
     if (document.activeElement !== scope) scope.value = c.scope;
     setColorCtl($opt('.color-ctl', row), c.fg);
     syncStyleButtons(row, c.fontStyle);
+    syncContrast(row, tokenOnEditor({ own: c.fg, inherited: null, comment: c.scope.includes('comment') }));
     row.classList.toggle('modified', hasStyle(c));
     row.classList.toggle('incomplete', !c.scope.trim() || !hasStyle(c));
     $('.scope-chips', row).innerHTML = scopeChips(c.scope);
@@ -963,6 +970,8 @@ function syncCustom(): void {
     $('.scope-hint', row).textContent = !c.scope.trim() ? 'Type a scope, or pick one from the list' : !hasStyle(c) ? 'Pick a color or a style to save this rule' : '';
   }
 }
+
+const tokenOnEditor = ({ own, inherited, comment }: { own: string | null; inherited: string | null; comment: boolean }): Parameters<typeof syncContrast>[1] => ({ on: ['editor.background'], quiet: comment, key: null, own, inherited });
 
 function syncSyntax(): void {
   if (!S.syntax || !$opt('#tab-syntax .content')) return;
@@ -990,6 +999,7 @@ function syncSyntax(): void {
     showThemeColor(ctl, S.themeSyntax?.items[key]?.fg ?? null);
     syncStyleButtons(row, st?.fontStyle ?? null);
     syncOverride(row, S.overrides.syntax[key]);
+    syncContrast(row, tokenOnEditor({ own: st?.fg ?? null, inherited: S.themeSyntax?.items[key]?.fg ?? null, comment: key.includes('/cmt') }));
     row.classList.toggle('modified', hasStyle(st));
   }
   const head = $opt('#syntax-source');
@@ -1111,6 +1121,9 @@ function wireSyntax(): void {
       const st = S.syntax?.items[styleKey(S.lang, itemId)];
       return setTokenStyle(itemId, { fontStyle: toggleStyle(st?.fontStyle ?? null, style) });
     }
+    const fix = t.closest<HTMLElement>('[data-fix]')?.dataset.fix;
+    const fixRow = t.closest<HTMLElement>('.row');
+    if (fix && fixRow) return onColor(fixRow, fix);
     const tok = t.closest<HTMLElement>('.tok');
     if (tok) return openTokenPopover(tok);
     const pop = t.closest<HTMLElement>('#tok-pop');
