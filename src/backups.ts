@@ -31,14 +31,14 @@ interface SnapshotOptions {
 export interface SessionStart {
   readonly settings: Snapshot;
   readonly theme: string | null;
+  /** `Customizations.themeSwitches` then. */
+  readonly themeSwitches: number;
   readonly keybindings: Promise<SavedKeybindings | null>;
 }
 
 export class Backups implements vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onChange = this.changed.event;
-  /** How many times Personify has switched the theme. */
-  themeSwitches = 0;
 
   constructor(private readonly args: BackupsArgs) {}
 
@@ -56,7 +56,7 @@ export class Backups implements vscode.Disposable {
 
   sessionStart(): SessionStart {
     const { customizations } = this.args;
-    return { settings: customizations.snapshot(), theme: customizations.savedTheme(), keybindings: this.keybindings() };
+    return { settings: customizations.snapshot(), theme: customizations.savedTheme(), themeSwitches: customizations.themeSwitches, keybindings: this.keybindings() };
   }
 
   /** keybindings.json now; null when it cannot be read. */
@@ -100,10 +100,10 @@ export class Backups implements vscode.Disposable {
     return leftOut;
   }
 
-  /** `switches`: `themeSwitches` when the session started; the theme is the user's own business unless Personify changed it. */
-  async revertTo(start: SessionStart, switches: number): Promise<void> {
+  /** The theme is the user's own business unless Personify switched it since. */
+  async revertTo(start: SessionStart): Promise<void> {
     const keybindings = await start.keybindings;
-    const withTheme = this.themeSwitches !== switches;
+    const withTheme = this.args.customizations.themeSwitches !== start.themeSwitches;
     await this.args.edits.run({ label: 'Revert of the session' }, async () => {
       await this.takeSnapshot('Before reverting the session', { withTheme, named: false });
       await this.putBack({ settings: start.settings, theme: withTheme ? { value: start.theme } : null, keybindings });
@@ -134,7 +134,6 @@ export class Backups implements vscode.Disposable {
     if (withTheme === null) return null;
     await this.args.edits.run({ label: `Switch to ${setup.name}` }, async () => {
       await this.takeSnapshot(`Before switching to ${setup.name}`, { withTheme: true, named: false });
-      if (withTheme) this.themeSwitches++;
       await applyLook(this.args.customizations, setup, { withTheme });
     });
     return setup.name;

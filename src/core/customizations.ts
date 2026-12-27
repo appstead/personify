@@ -129,6 +129,7 @@ export class Customizations implements JournaledSettings {
   // Settings are read-modify-write; serializing writes keeps fast UI changes from overwriting each other.
   private queue: Promise<void> = Promise.resolve();
   private journal: SettingChange[] = [];
+  private switches = 0;
 
   constructor(private readonly config: Config) {}
 
@@ -188,9 +189,18 @@ export class Customizations implements JournaledSettings {
     return str(this.config.read(THEME, 'user')) || null;
   }
 
+  /** How many times Personify has switched the theme. */
+  get themeSwitches(): number {
+    return this.switches;
+  }
+
   /** For setups, and for what brings an earlier theme back; null removes the setting. */
   setTheme(theme: string | null): Promise<void> {
-    return this.enqueue(() => this.writeIfChanged(THEME, theme ?? undefined, 'user'));
+    return this.enqueue(async () => {
+      if (this.savedTheme() === theme) return;
+      this.switches++;
+      await this.writeIfChanged(THEME, theme ?? undefined, 'user');
+    });
   }
 
   // ---------- appearance ----------

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COLORS, Customizations, SEMANTIC, SEMANTIC_ENABLED, TOKENS } from '../src/core/customizations';
+import { COLORS, Customizations, SEMANTIC, SEMANTIC_ENABLED, THEME, TOKENS } from '../src/core/customizations';
 import { FakeConfig } from './fakes';
 import type { Target } from '../src/core/types';
 
@@ -125,6 +125,19 @@ test('restoreSnapshot puts the workspace back in its own project, removing what 
   await config.write('editor.lineHeight', 30, 'workspace');
   await c.restoreSnapshot(snap);
   assert.deepEqual([...config.values.workspace], [['editor.fontSize', 13]]);
+});
+
+test('only a switch that Personify made is counted, whatever made it', async () => {
+  const { config, c } = setup();
+  await config.write(THEME, 'Dark+', 'user');
+  await c.setTheme('Dark+');
+  assert.equal(c.themeSwitches, 0);
+  await c.setTheme('Light+');
+  await config.write(THEME, 'By hand', 'user');
+  assert.equal(c.themeSwitches, 1);
+  await c.setTheme(null);
+  assert.equal(c.themeSwitches, 2);
+  assert.equal(config.read(THEME, 'user'), undefined);
 });
 
 test('only catalog keys are written, from the webview and from a profile', async () => {

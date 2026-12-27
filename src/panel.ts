@@ -53,7 +53,6 @@ export class PersonifyPanel {
   private prefs: Prefs;
   /** What Revert session goes back to. */
   private readonly start: SessionStart;
-  private readonly themeSwitches: number;
   private watchedFile: string | undefined;
   /** When the panel opened: Revert session goes back to it. */
   private readonly sessionStart = Date.now();
@@ -82,7 +81,6 @@ export class PersonifyPanel {
   ) {
     this.prefs = parsePrefs(context.globalState.get<unknown>(PREFS_KEY));
     this.start = services.backups.sessionStart();
-    this.themeSwitches = services.backups.themeSwitches;
 
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
     const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
@@ -475,7 +473,7 @@ export class PersonifyPanel {
       'Revert'
     );
     if (!ok) return;
-    await this.services.backups.revertTo(this.start, this.themeSwitches);
+    await this.services.backups.revertTo(this.start);
     await this.pushKeybindings();
     this.toastWithUndo('Reverted to the state when the panel was opened');
   }
