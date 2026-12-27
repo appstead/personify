@@ -24,6 +24,13 @@ export interface ThemeTokens {
   readonly semanticHighlighting: boolean;
 }
 
+export interface LoadedTheme {
+  readonly tokens: ThemeTokens;
+  /** The theme's workbench colors, e.g. `terminal.ansiRed`. */
+  readonly colors: Readonly<Record<string, string>>;
+  readonly problem: ThemeProblem;
+}
+
 /** Reads theme files; the host passes VS Code's file system, tests a map. */
 export interface ThemeFiles {
   read(file: string): Promise<string>;
@@ -55,9 +62,10 @@ function semanticStyle(raw: unknown): TokenStyle | null {
  * A theme file with what it includes (included rules come first, so the including theme wins).
  * `tokenColors` may name a .tmTheme file, which is not read: the result then says so.
  */
-export async function loadTheme(file: string, files: ThemeFiles): Promise<{ tokens: ThemeTokens; problem: ThemeProblem }> {
+export async function loadTheme(file: string, files: ThemeFiles): Promise<LoadedTheme> {
   const rules: ThemeRule[] = [];
   const semantic: Record<string, TokenStyle> = {};
+  const colors: Record<string, string> = {};
   let semanticHighlighting = false;
   let problem: ThemeProblem = null;
   const visit = async (f: string, depth: number): Promise<void> => {
@@ -75,6 +83,7 @@ export async function loadTheme(file: string, files: ThemeFiles): Promise<{ toke
     if (include) await visit(path.join(path.dirname(f), include), depth + 1);
     if (typeof parsed.tokenColors === 'string') await visit(path.join(path.dirname(f), parsed.tokenColors), depth + 1);
     else rules.push(...parseRules(parsed.tokenColors));
+    for (const [key, value] of Object.entries(isRecord(parsed.colors) ? parsed.colors : {})) if (typeof value === 'string') colors[key] = value;
     if (isRecord(parsed.semanticTokenColors)) {
       for (const [sel, value] of Object.entries(parsed.semanticTokenColors)) {
         const style = semanticStyle(value);
@@ -88,7 +97,7 @@ export async function loadTheme(file: string, files: ThemeFiles): Promise<{ toke
   } catch {
     problem = 'unreadable';
   }
-  return { tokens: { rules, semantic, semanticHighlighting }, problem };
+  return { tokens: { rules, semantic, semanticHighlighting }, colors, problem };
 }
 
 // VS Code's shorthand keys in editor.tokenColorCustomizations and the scopes they stand for.

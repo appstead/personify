@@ -12,6 +12,7 @@ import { diffProfile, parseProfile, profileFile, systemOf } from './core/profile
 import { currentProjectColor, projectColorChanges } from './core/projectColor';
 import { setupInfo } from './core/setups';
 import { snapshotInfo } from './core/snapshots';
+import { terminalColors } from './core/takeTheme';
 import { customizationRules, itemStyles } from './core/themeSyntax';
 import { parseClientMessage, parsePrefs } from './protocol';
 import { vscodeConfig } from './settings';
@@ -300,6 +301,15 @@ export class PersonifyPanel {
           if (msg.move) await this.customizations.clearColors(from);
         });
         return this.toastWithUndo(label);
+      }
+      case 'themePreview': {
+        const { tokens, colors, problem } = await this.themes.read(msg.theme);
+        const items = itemStyles({ tokens, extra: [], languages: catalog.LANGUAGES, semantic: tokens.semanticHighlighting });
+        this.post({
+          type: 'themePreview',
+          preview: { theme: msg.theme, items, terminal: terminalColors(colors), background: colors['editor.background'] ?? null, foreground: colors['editor.foreground'] ?? null, problem },
+        });
+        return;
       }
       case 'projectColor': {
         const label = msg.color ? `Project color ${msg.color}` : 'Project color removed';

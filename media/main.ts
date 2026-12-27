@@ -12,10 +12,12 @@ import { PREVIEWS, PV_PROPS, themeVar } from './previews.js';
 import { renderSetup, renderSetups, renderSnapshots, wireProfiles } from './profiles.js';
 import type { SetupCounts } from './profiles.js';
 import { handleProjectColor, projectColorHtml, syncProjectColor } from './projectColor.js';
+import { paintToken, sampleHtml } from './sample.js';
 import { searchFieldHtml, wireSearch } from './search.js';
 import type { Place } from './search.js';
 import { S, TABS, cancelPending, flushPending, isMac, openSettings, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
+import { openTakeDialog, showThemePreview } from './takeTheme.js';
 import { renderThemeColors, showCopyPreview } from './themeColors.js';
 
 const app = $('#app');
@@ -373,7 +375,7 @@ function syncPreview(): void {
     root.classList.toggle('no-minimap', settingNow('editor.minimap.enabled') === false);
     root.classList.toggle('no-brackets', settingNow('editor.bracketPairColorization.enabled') === false);
     root.classList.toggle('no-inlay', String(settingNow('editor.inlayHints.enabled')).startsWith('off'));
-    for (const span of $$('.pt', code)) span.style.cssText = cssFor(shownStyle(styleKey('jsts', span.dataset.item ?? '')));
+    for (const span of $$('.pt', code)) paintToken(span, shownStyle(styleKey('jsts', span.dataset.item ?? '')));
   }
   const term = $$('.pv-term', root);
   for (const t of term) applyFont(t, 'terminal.integrated');
@@ -445,6 +447,7 @@ function renderAppearance(): void {
           ${themeNote(area)}
         </div>
         <div class="actions">
+          ${area.id === 'terminal' ? '<button class="btn secondary" data-action="take-theme">Take from a theme…</button>' : ''}
           <button class="btn secondary" data-action="open-settings-json">Open settings.json</button>
           <button class="btn ghost" data-action="reset-area">Reset ${esc(area.title.toLowerCase())}</button>
         </div>
@@ -644,6 +647,9 @@ function wireAppearance(): void {
       else setSetting(row.dataset.key ?? '', null, 0);
     } else if (action.dataset.action === 'reset-area') {
       resetArea();
+    } else if (action.dataset.action === 'take-theme') {
+      const lang = S.catalog.languages[0];
+      if (lang) openTakeDialog('terminal', lang);
     } else if (action.dataset.action === 'open-settings-json') {
       openSettings();
     }
@@ -709,17 +715,6 @@ function syncStyleButtons(row: HTMLElement, fontStyle: string | null): void {
   $$('.style-btn', row).forEach((b) => b.classList.toggle('active', set.includes(b.dataset.style ?? '')));
 }
 
-function cssFor(st: TokenStyle | undefined): string {
-  const parts: string[] = [];
-  if (st?.fg) parts.push(`color:${st.fg}`);
-  const fs = st?.fontStyle ? st.fontStyle.split(/\s+/) : [];
-  if (fs.includes('bold')) parts.push('font-weight:bold');
-  if (fs.includes('italic')) parts.push('font-style:italic');
-  const deco = ['underline', 'strikethrough'].filter((d) => fs.includes(d)).map((d) => (d === 'strikethrough' ? 'line-through' : d));
-  if (deco.length) parts.push(`text-decoration:${deco.join(' ')}`);
-  return parts.join(';');
-}
-
 /** What a token looks like in the editor: the user's style over the theme's, each part on its own. */
 function shownStyle(key: string): TokenStyle {
   const own = S.syntax?.items[key];
@@ -753,18 +748,6 @@ function themeSourceText(): string {
       return unknownProblem;
     }
   }
-}
-
-function previewHtml(lang: Language): string {
-  const labels = new Map(lang.groups.flatMap((g) => g.items.map((i) => [i.id, i.label] as const)));
-  return lang.sample
-    .map((line) => {
-      const html = line.replace(/⟦([^¦]*)¦([^⟧]*)⟧|([^⟦]+)/g, (_: string, id: string | undefined, text: string | undefined, plain: string | undefined) =>
-        plain !== undefined ? esc(plain) : `<span class="tok" data-item="${esc(id ?? '')}" title="${esc(labels.get(id ?? '') ?? '')} · click to style">${esc(text ?? '')}</span>`
-      );
-      return `<div class="pl">${html || ' '}</div>`;
-    })
-    .join('');
 }
 
 // ---------- token popover ----------
@@ -884,6 +867,7 @@ function languageHtml(lang: Language): string {
         <div class="chip-row"><span class="meta-chip">Writes to <b>editor.tokenColorCustomizations</b></span><span class="meta-chip">Changed <b data-changed="syntax"></b></span></div>
       </div>
       <div class="actions">
+        <button class="btn secondary" data-action="take-theme">Take from a theme…</button>
         <button class="btn secondary" data-action="open-sample">Open sample in editor</button>
         <button class="btn secondary" data-action="inspect">⌖ Inspect token</button>
         <button class="btn ghost" data-action="reset-lang">Reset ${esc(lang.short)}</button>
@@ -893,7 +877,7 @@ function languageHtml(lang: Language): string {
     <div class="syntax-layout">
       <div class="preview-wrap">
         <div class="preview-head"><b>${esc(lang.short)} sample</b><span class="muted" id="syntax-source">${esc(themeSourceText())}</span></div>
-        <div class="preview"><pre>${previewHtml(lang)}</pre></div>
+        <div class="preview"><pre>${sampleHtml(lang)}</pre></div>
       </div>
       <div class="token-list">
         <input type="search" class="search" data-filter="syntax" placeholder="Filter tokens (e.g. string, async, scope)…" value="${esc(S.filters.syntax)}">
@@ -1029,7 +1013,7 @@ function syncSyntax(): void {
   const themeKnown = S.themeSyntax?.problem === null;
   for (const span of $$('#tab-syntax .tok')) {
     const st = shownStyle(styleKey(lang.id, span.dataset.item ?? ''));
-    span.style.cssText = cssFor(st);
+    paintToken(span, st);
     span.classList.toggle('dim', !st.fg && !themeKnown);
   }
   const pop = $opt('#tok-pop');
@@ -1175,6 +1159,8 @@ function wireSyntax(): void {
         send({ type: 'batch', label: `${lang.title} reset to theme colors`, changes: { colors: {}, settings: {}, syntax: changes, custom: null } });
         return syncSyntax();
       }
+      case 'take-theme':
+        return lang && openTakeDialog('syntax', lang);
       case 'open-sample':
         if (lang) send({ type: 'openSample', langId: lang.id });
         return;
@@ -1293,6 +1279,8 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       return;
     case 'copyPreview':
       return showCopyPreview(msg.preview);
+    case 'themePreview':
+      return showThemePreview(msg.preview);
     case 'themeSyntax':
       S.themeSyntax = { theme: msg.theme, items: msg.items, problem: msg.problem };
       return syncSyntax();

@@ -2,10 +2,9 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { isRecord, records, str } from './core/json';
 import { loadTheme } from './core/themeSyntax';
-import type { ThemeFiles, ThemeTokens } from './core/themeSyntax';
-import type { ThemeProblem } from './core/types';
+import type { LoadedTheme, ThemeFiles } from './core/themeSyntax';
 
-const NONE: ThemeTokens = { rules: [], semantic: {}, semanticHighlighting: false };
+const NOT_FOUND: LoadedTheme = { tokens: { rules: [], semantic: {}, semanticHighlighting: false }, colors: {}, problem: 'notFound' };
 
 const files: ThemeFiles = {
   read: async (file) => new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(file))),
@@ -49,16 +48,16 @@ export function installedThemes(): InstalledTheme[] {
   return found;
 }
 
-/** The syntax colors of the installed theme `theme`, read once per theme until extensions change. */
+/** The colors of the installed theme `theme`, read once per theme until extensions change. */
 export class ThemeReader implements vscode.Disposable {
-  private readonly cache = new Map<string, Promise<{ tokens: ThemeTokens; problem: ThemeProblem }>>();
+  private readonly cache = new Map<string, Promise<LoadedTheme>>();
   private readonly listener = vscode.extensions.onDidChange(() => this.cache.clear());
 
-  read(theme: string): Promise<{ tokens: ThemeTokens; problem: ThemeProblem }> {
+  read(theme: string): Promise<LoadedTheme> {
     let found = this.cache.get(theme);
     if (!found) {
       const file = installedThemes().find((t) => t.name === theme)?.file;
-      found = file ? loadTheme(file, files) : Promise.resolve({ tokens: NONE, problem: 'notFound' as const });
+      found = file ? loadTheme(file, files) : Promise.resolve(NOT_FOUND);
       this.cache.set(theme, found);
     }
     return found;

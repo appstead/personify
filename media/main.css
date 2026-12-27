@@ -509,6 +509,12 @@ kbd {
 .hex::-webkit-calendar-picker-indicator { display: none !important; }
 .project-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 16px 10px; }
 #project-color.off .project-row { opacity: 0.45; pointer-events: none; }
+.take-preview { max-height: 300px; overflow: auto; padding: 10px 14px; border: 1px solid var(--p-border); border-radius: 8px; font-family: var(--p-mono); font-size: 12px; }
+.take-preview pre { margin: 0; font: inherit; }
+.take-chips { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.take-chips .pv-chip { width: auto; height: 22px; }
+.check + .dlg-sub { margin-top: 14px; }
+.diff-list + .small { margin-top: 10px; }
 .setup-tip { padding: 10px 16px 14px; }
 .setup-card { padding: 8px 4px 14px; }
 .setup-card > h3 { font-size: 14px; padding-bottom: 2px; }

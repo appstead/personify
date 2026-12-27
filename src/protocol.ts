@@ -36,6 +36,19 @@ export interface CopyPreview {
   readonly diff: ProfileDiff;
 }
 
+/** The colors of an installed theme, for taking some of them. */
+export interface ThemePreview {
+  readonly theme: string;
+  /** By `langId/itemId`. */
+  readonly items: Readonly<Record<string, TokenStyle>>;
+  /** The ANSI colors the theme sets, by key. */
+  readonly terminal: Readonly<Record<string, string>>;
+  /** Of its editor; null when it does not say. */
+  readonly background: string | null;
+  readonly foreground: string | null;
+  readonly problem: ThemeProblem;
+}
+
 /** An installed color theme. */
 export interface ThemeInfo {
   /** As settings spell it. */
@@ -60,6 +73,7 @@ export type HostMessage =
   | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState; overrides: Overrides; customizedThemes: readonly CustomizedTheme[]; /** The color of this workspace; null when it has none. */ projectColor: string | null }
   | { type: 'themes'; list: readonly ThemeInfo[] }
   | { type: 'copyPreview'; preview: CopyPreview }
+  | { type: 'themePreview'; preview: ThemePreview }
   | ({ type: 'keybindings' } & KeybindingsState)
   | { type: 'setups'; list: readonly SetupInfo[] }
   | { type: 'snapshots'; list: readonly SnapshotInfo[]; sessionStart: number }
@@ -88,6 +102,7 @@ export type ClientMessage =
   | { type: 'copyPreview'; from: string | null; to: string | null }
   | { type: 'copyTheme'; from: string | null; to: string | null; move: boolean }
   | { type: 'clearTheme'; theme: string | null }
+  | { type: 'themePreview'; theme: string }
   /** Always written to the workspace; null takes the color away. */
   | { type: 'projectColor'; color: string | null }
   | { type: 'kb'; edit: KeybindingEdit }
@@ -221,6 +236,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { type: 'copyPreview', from: str(raw.from) || null, to: str(raw.to) || null };
     case 'copyTheme':
       return { type: 'copyTheme', from: str(raw.from) || null, to: str(raw.to) || null, move: raw.move === true };
+    case 'themePreview': {
+      const theme = str(raw.theme);
+      return theme ? { type: 'themePreview', theme } : null;
+    }
     case 'projectColor':
       return { type: 'projectColor', color: str(raw.color) || null };
     case 'clearTheme':
