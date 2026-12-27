@@ -1,7 +1,7 @@
 // Setups: a named look to switch to, made of the VS Code theme and what Personify adds to it in user settings.
 import { isRecord, str, strings } from './json';
 import { MANAGED_KEYS } from './customizations';
-import { parseCustomization } from './profile';
+import { parseCustomization } from './parseCustomization';
 import type { Customization, Customizations } from './customizations';
 
 export type SetupId = string & { readonly __brand: 'SetupId' };

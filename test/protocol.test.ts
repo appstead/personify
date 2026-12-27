@@ -35,7 +35,7 @@ test('keybinding edits need a command, and the entry where they edit in place', 
 });
 
 test('a profile round-trips; other files are rejected', () => {
-  const state = { colors: { a: '#fff' }, settings: { 'editor.fontSize': 14 }, textMateRules: [{ name: 'personify:go/x' }], semanticRules: { 'type:go': { bold: true } } };
+  const state = { colors: { a: '#fff' }, settings: { 'editor.fontSize': 14 }, textMateRules: [{ name: 'personify:go/x', scope: ['source.go comment'], settings: { foreground: '#888888' } }], semanticRules: { 'type:go': { bold: true } } };
   const file = JSON.parse(JSON.stringify(profileFile({ state, keybindings: [{ key: 'a', command: 'x' }, { command: 'noKey' }], now: new Date(0), platform: 'win32' })));
   assert.equal(file.exportedAt, '1970-01-01T00:00:00.000Z');
   assert.deepEqual(parseProfile(file), { ...state, keybindings: [{ key: 'a', command: 'x' }], system: 'other' });

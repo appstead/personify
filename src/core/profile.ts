@@ -1,8 +1,9 @@
 // The file that Export writes and Import reads: { personify: 1, exportedAt, platform?, colors, settings, textMateRules, semanticRules, keybindings? }.
 import * as catalog from '../catalog';
 import { CUSTOM_PREFIX, RULE_PREFIX } from './customizations';
-import { isRecord, records, settingValue, str } from './json';
+import { isRecord, records, str } from './json';
 import { settingLabel, tokenLabel } from './labels';
+import { parseCustomization } from './parseCustomization';
 import type { Customization } from './customizations';
 import type { JsonObject } from './json';
 import type { KeySystem } from './keys';
@@ -104,25 +105,6 @@ export function profileFile({ state, keybindings, now, platform }: ProfileFileAr
   const data: JsonObject = { personify: 1, exportedAt: now.toISOString(), platform, ...state };
   if (keybindings) data.keybindings = keybindings;
   return data;
-}
-
-/** Colors, settings and rules from a file or from storage. Values of the wrong type are dropped. */
-export function parseCustomization(raw: JsonObject): Customization {
-  const colors: Record<string, string> = {};
-  if (isRecord(raw.colors)) {
-    for (const [k, v] of Object.entries(raw.colors)) {
-      const color = str(v);
-      if (color) colors[k] = color;
-    }
-  }
-  const settings: Record<string, SettingValue> = {};
-  if (isRecord(raw.settings)) {
-    for (const [k, v] of Object.entries(raw.settings)) {
-      const value = settingValue(v);
-      if (value !== null) settings[k] = value;
-    }
-  }
-  return { colors, settings, textMateRules: records(raw.textMateRules), semanticRules: isRecord(raw.semanticRules) ? raw.semanticRules : {} };
 }
 
 /** A profile from a file the user picked; null when it is not one. */
