@@ -54,8 +54,12 @@ export interface Snapshot extends Readonly<Record<Scope, Readonly<Record<string,
   readonly project: string | null;
 }
 
+/** The plain settings a customization holds. */
+export const PLAIN_KEYS: readonly string[] = [...catalog.SETTING_KEYS, SEMANTIC_ENABLED];
+const IMPORTED_KEYS: ReadonlySet<string> = new Set(PLAIN_KEYS);
+
 /** Everything a customization can hold besides the rules named `personify:…`. */
-export const MANAGED_KEYS: readonly string[] = [...catalog.COLOR_KEYS, ...catalog.SETTING_KEYS, ...catalog.SEMANTIC_SELECTORS];
+export const MANAGED_KEYS: readonly string[] = [...catalog.COLOR_KEYS, ...PLAIN_KEYS, ...catalog.SEMANTIC_SELECTORS];
 
 interface ImportOptions {
   /** Clear first what the data does not have. Otherwise only add or overwrite. */
@@ -387,6 +391,8 @@ export class Customizations implements JournaledSettings {
     const { colors, settings } = this.appearanceState(target);
     const plainSettings: Record<string, SettingValue> = {};
     for (const [key, s] of Object.entries(settings)) if (s.value !== null) plainSettings[key] = s.value;
+    const semanticHighlighting = bool(this.config.read(SEMANTIC_ENABLED, target.scope));
+    if (semanticHighlighting !== null) plainSettings[SEMANTIC_ENABLED] = semanticHighlighting;
 
     return {
       colors,
@@ -403,8 +409,8 @@ export class Customizations implements JournaledSettings {
         for (const key of catalog.COLOR_KEYS) if (clearable.has(key)) delete blk[key];
         Object.assign(blk, only(data.colors, COLOR_KEYS));
       });
-      const settings: Record<string, SettingValue | undefined> = only(data.settings, SETTING_KEYS);
-      for (const key of catalog.SETTING_KEYS) if (clearable.has(key) && !(key in settings)) settings[key] = undefined;
+      const settings: Record<string, SettingValue | undefined> = only(data.settings, IMPORTED_KEYS);
+      for (const key of PLAIN_KEYS) if (clearable.has(key) && !(key in settings)) settings[key] = undefined;
       for (const [key, value] of Object.entries(settings)) await this.writeIfChanged(key, value, target.scope);
 
       const incoming = data.textMateRules.filter((r) => nameOf(r)?.startsWith(RULE_PREFIX));

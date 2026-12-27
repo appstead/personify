@@ -183,6 +183,21 @@ test('semantic highlighting reports the value at the scope apart from the one th
   assert.equal(config.read(SEMANTIC_ENABLED, 'user'), undefined, 'not a catalog setting');
 });
 
+test('semantic highlighting travels with an export and goes away with a reset; a merge without it leaves it', async () => {
+  const { config, c } = setup();
+  await c.setSemanticHighlighting(USER, true);
+  const exported = c.exportState(USER);
+  assert.deepEqual(exported.settings, { [SEMANTIC_ENABLED]: true });
+  await c.importState(USER, { colors: {}, settings: {}, textMateRules: [], semanticRules: {} }, { replace: false });
+  assert.equal(config.read(SEMANTIC_ENABLED, 'user'), true);
+  await c.clearColors(USER);
+  assert.equal(config.read(SEMANTIC_ENABLED, 'user'), true, 'it belongs to no theme');
+  await c.resetAll(USER);
+  assert.equal(config.read(SEMANTIC_ENABLED, 'user'), undefined);
+  await c.importState(USER, exported, { replace: true });
+  assert.equal(config.read(SEMANTIC_ENABLED, 'user'), true);
+});
+
 test('colors move between themes without the plain settings, and other themes and rules by hand stay', async () => {
   const config = new FakeConfig();
   const c = new Customizations(config);

@@ -1,6 +1,6 @@
 // The file that Export writes and Import reads: { personify: 1, exportedAt, platform?, colors, settings, textMateRules, semanticRules, keybindings? }.
 import * as catalog from '../catalog';
-import { CUSTOM_PREFIX, RULE_PREFIX } from './customizations';
+import { CUSTOM_PREFIX, PLAIN_KEYS, RULE_PREFIX } from './customizations';
 import { isRecord, records, str } from './json';
 import { settingLabel, tokenLabel } from './labels';
 import { parseCustomization } from './parseCustomization';
@@ -67,7 +67,7 @@ export function diffProfile(current: Customization, incoming: Customization, { r
   };
   const known = <T>(record: Readonly<Record<string, T>>, keys: readonly string[]): Map<string, T> => new Map(Object.entries(record).filter(([k]) => keys.includes(k)));
   compare({ cur: known(current.colors, catalog.COLOR_KEYS), next: known(incoming.colors, catalog.COLOR_KEYS), label: settingLabel, text: (v) => String(v) });
-  compare({ cur: known(current.settings, catalog.SETTING_KEYS), next: known(incoming.settings, catalog.SETTING_KEYS), label: settingLabel, text: shown });
+  compare({ cur: known(current.settings, PLAIN_KEYS), next: known(incoming.settings, PLAIN_KEYS), label: settingLabel, text: shown });
   const rules = (list: readonly JsonObject[]): Map<string, JsonObject> =>
     new Map(list.flatMap((r) => {
       const name = str(r.name);

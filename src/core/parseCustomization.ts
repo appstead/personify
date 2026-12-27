@@ -1,5 +1,6 @@
 // Colors, settings and rules from a profile file or from storage: values that VS Code could not use are dropped.
 import * as catalog from '../catalog';
+import { SEMANTIC_ENABLED } from './customizations';
 import { isRecord, records, settingValue, str, strings } from './json';
 import type { SettingItem } from '../catalog/types';
 import type { Customization } from './customizations';
@@ -52,7 +53,8 @@ function settingsOf(raw: unknown): Record<string, SettingValue> {
   for (const [key, v] of Object.entries(isRecord(raw) ? raw : {})) {
     const item = SETTINGS.get(key);
     const value = settingValue(v);
-    if (item && value !== null && fits(item, value)) out[key] = value;
+    if (value === null) continue;
+    if (item ? fits(item, value) : key === SEMANTIC_ENABLED && typeof value === 'boolean') out[key] = value;
   }
   return out;
 }

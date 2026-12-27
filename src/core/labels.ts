@@ -1,9 +1,11 @@
 // Names of what can be edited, in the words of the panel.
 import * as catalog from '../catalog';
+import { SEMANTIC_ENABLED } from './customizations';
 
-const AREA_LABELS: ReadonlyMap<string, string> = new Map(
-  catalog.AREAS.flatMap((a) => a.groups.flatMap((g) => g.items.flatMap((i) => (i.kind === 'note' ? [] : [[i.key, `${a.title} › ${i.label}`] as const]))))
-);
+const AREA_LABELS: ReadonlyMap<string, string> = new Map([
+  [SEMANTIC_ENABLED, 'Syntax colors › Semantic highlighting'],
+  ...catalog.AREAS.flatMap((a) => a.groups.flatMap((g) => g.items.flatMap((i) => (i.kind === 'note' ? [] : [[i.key, `${a.title} › ${i.label}`] as const])))),
+]);
 
 /** e.g. "Editor › Background"; the key itself when the catalog does not have it. */
 export const settingLabel = (key: string): string => AREA_LABELS.get(key) ?? key;
