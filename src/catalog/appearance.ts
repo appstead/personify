@@ -9,13 +9,15 @@ const color = (key: string, label: string, desc = ''): ColorItem => ({ kind: 'co
 const note = (text: string): NoteItem => ({ kind: 'note', text });
 const number = (key: string, label: string, { min, max, step, unit = '', hint = '' }: { min: number; max: number; step: number; unit?: string; hint?: string }): NumberSetting => ({ kind: 'setting', type: 'number', key, label, hint, min, max, step, unit });
 const font = (key: string, label: string, hint = ''): FontSetting => ({ kind: 'setting', type: 'font', key, label, hint });
-const choice = (key: string, label: string, options: readonly string[]): EnumSetting => ({ kind: 'setting', type: 'enum', key, label, hint: '', options });
+const choice = (key: string, label: string, options: readonly (string | boolean)[], hint = ''): EnumSetting => ({ kind: 'setting', type: 'enum', key, label, hint, options });
 const toggle = (key: string, label: string, hint = ''): BooleanSetting => ({ kind: 'setting', type: 'boolean', key, label, hint });
 
 const ansi = (bright: boolean): ColorItem[] =>
   ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'].map((name) =>
     color(`terminal.ansi${bright ? 'Bright' : ''}${name}`, `${bright ? 'Bright ' : ''}${name.toLowerCase()}`)
   );
+
+const bracketLevels = [1, 2, 3, 4, 5, 6].map((level) => color(`editorBracketHighlight.foreground${level}`, `Level ${level}`));
 
 export const AREAS: readonly Area[] = [
   {
@@ -122,12 +124,50 @@ export const AREAS: readonly Area[] = [
           color('editorLineNumber.activeForeground', 'Current line number'),
           color('editorIndentGuide.background1', 'Indent guides'),
           color('editorIndentGuide.activeBackground1', 'Active indent guide'),
+          choice('editor.renderWhitespace', 'Show whitespace', ['none', 'boundary', 'selection', 'trailing', 'all']),
           color('editorWhitespace.foreground', 'Whitespace dots'),
-          color('editorBracketMatch.background', 'Matching bracket'),
           color('editorRuler.foreground', 'Rulers'),
-          toggle('editor.bracketPairColorization.enabled', 'Colorize bracket pairs', 'Overrides bracket colors from the Syntax tab'),
           toggle('editor.minimap.enabled', 'Show minimap'),
           color('minimap.background', 'Minimap background'),
+        ],
+      },
+      {
+        title: 'Brackets',
+        items: [
+          toggle('editor.bracketPairColorization.enabled', 'Colorize bracket pairs', 'Overrides bracket colors from the Syntax tab'),
+          ...bracketLevels,
+          color('editorBracketHighlight.unexpectedBracket.foreground', 'Bracket without a pair'),
+          color('editorBracketMatch.background', 'Matching bracket'),
+          choice('editor.guides.bracketPairs', 'Bracket pair guides', [true, 'active', false]),
+        ],
+      },
+      {
+        title: 'Errors & warnings',
+        items: [
+          color('editorError.foreground', 'Error underline'),
+          color('editorWarning.foreground', 'Warning underline'),
+          color('editorInfo.foreground', 'Info underline'),
+        ],
+      },
+      {
+        title: 'Lines & hints',
+        items: [
+          choice('editor.wordWrap', 'Wrap long lines', ['off', 'on', 'wordWrapColumn', 'bounded']),
+          toggle('editor.stickyScroll.enabled', 'Sticky scroll', 'Keeps the function or class you are in at the top'),
+          color('editorStickyScroll.background', 'Sticky scroll background'),
+          color('editorStickyScrollHover.background', 'Sticky scroll hovered line'),
+          choice('editor.inlayHints.enabled', 'Inlay hints', ['on', 'onUnlessPressed', 'offUnlessPressed', 'off'], 'Types and parameter names shown inside the code'),
+          color('editorInlayHint.foreground', 'Inlay hint text'),
+          color('editorInlayHint.background', 'Inlay hint background'),
+        ],
+      },
+      {
+        title: 'Diff',
+        items: [
+          color('diffEditor.insertedLineBackground', 'Added line'),
+          color('diffEditor.insertedTextBackground', 'Added text'),
+          color('diffEditor.removedLineBackground', 'Removed line'),
+          color('diffEditor.removedTextBackground', 'Removed text'),
         ],
       },
       {
@@ -193,8 +233,74 @@ export const AREAS: readonly Area[] = [
           color('panelTitle.activeForeground', 'Active panel title'),
           color('panelTitle.inactiveForeground', 'Inactive panel titles'),
           color('panelTitle.activeBorder', 'Active panel title underline'),
-          color('statusBar.background', 'Status bar background'),
-          color('statusBar.foreground', 'Status bar text'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'window',
+    title: 'Window',
+    desc: 'What surrounds your files: the title bar, the status bar, buttons, fields and notifications.',
+    groups: [
+      {
+        title: 'Title bar',
+        items: [
+          note('Title bar colors need the title bar VS Code draws itself: window.titleBarStyle set to "custom".'),
+          color('titleBar.activeBackground', 'Background'),
+          color('titleBar.activeForeground', 'Text'),
+          color('titleBar.inactiveBackground', 'Background (window not focused)'),
+          color('titleBar.inactiveForeground', 'Text (window not focused)'),
+          color('titleBar.border', 'Border'),
+          color('commandCenter.background', 'Command center background', 'The search box in the title bar'),
+          color('commandCenter.foreground', 'Command center text'),
+          color('commandCenter.border', 'Command center border'),
+        ],
+      },
+      {
+        title: 'Status bar',
+        items: [
+          color('statusBar.background', 'Background'),
+          color('statusBar.foreground', 'Text'),
+          color('statusBar.border', 'Border'),
+          color('statusBar.noFolderBackground', 'Background with no folder open'),
+          color('statusBar.debuggingBackground', 'Background while debugging'),
+          color('statusBar.debuggingForeground', 'Text while debugging'),
+          color('statusBarItem.remoteBackground', 'Remote indicator background', 'The leftmost item'),
+          color('statusBarItem.remoteForeground', 'Remote indicator text'),
+        ],
+      },
+      {
+        title: 'Buttons',
+        items: [
+          color('button.background', 'Button background'),
+          color('button.foreground', 'Button text'),
+          color('button.hoverBackground', 'Hovered button'),
+          color('button.secondaryBackground', 'Secondary button background'),
+          color('button.secondaryForeground', 'Secondary button text'),
+          color('focusBorder', 'Focus outline', 'Around whatever has the keyboard, everywhere'),
+        ],
+      },
+      {
+        title: 'Fields',
+        items: [
+          color('input.background', 'Field background'),
+          color('input.foreground', 'Field text'),
+          color('input.placeholderForeground', 'Placeholder'),
+          color('input.border', 'Field border'),
+          color('dropdown.background', 'Dropdown background'),
+          color('dropdown.foreground', 'Dropdown text'),
+          color('quickInput.background', 'Command palette background'),
+          color('quickInput.foreground', 'Command palette text'),
+        ],
+      },
+      {
+        title: 'Notifications & badges',
+        items: [
+          color('notifications.background', 'Notification background'),
+          color('notifications.foreground', 'Notification text'),
+          color('notifications.border', 'Notification border'),
+          color('badge.background', 'Badge background'),
+          color('badge.foreground', 'Badge text'),
         ],
       },
     ],

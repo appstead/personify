@@ -31,7 +31,8 @@ export interface FontSetting extends SettingBase {
 }
 export interface EnumSetting extends SettingBase {
   readonly type: 'enum';
-  readonly options: readonly string[];
+  /** As written to settings.json; VS Code mixes true and false with names in some. */
+  readonly options: readonly (string | boolean)[];
 }
 export interface BooleanSetting extends SettingBase {
   readonly type: 'boolean';

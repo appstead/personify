@@ -335,7 +335,25 @@ details.card > summary span { flex: 1; }
 .pv.cursor-underline .pv-tcursor { height: 2px; vertical-align: baseline; }
 .pv-palette { display: flex; gap: 4px; margin-top: 8px; }
 .pv-chip { width: 22px; height: 12px; border-radius: 3px; }
-.pv-status { padding: 3px 12px; font-size: 11px; }
+.pv-status { padding: 3px 12px; font-size: 11px; border-top: 1px solid transparent; }
+.pv.no-brackets .pv-bracket { color: inherit !important; }
+.pv-squiggle { text-decoration: underline wavy; }
+.pv-inlay { margin-right: 4px; padding: 0 3px; border-radius: 3px; font-size: 0.9em; }
+.pv.no-inlay .pv-inlay { display: none; }
+.pv-window { font-family: var(--p-font); }
+.pv-title { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid transparent; }
+.pv-lights { font-size: 9px; opacity: 0.6; }
+.pv-center { flex: 1; max-width: 260px; margin: 0 auto; padding: 2px 10px; border: 1px solid transparent; border-radius: 6px; text-align: center; }
+.pv-wbody { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+.pv-quick { padding: 6px; border-radius: 8px; box-shadow: 0 4px 14px var(--p-shadow); }
+.pv-field { flex: 1; padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; }
+.pv-wline { display: flex; justify-content: space-between; padding: 4px 8px; }
+.pv-wbadge { padding: 0 6px; border-radius: 8px; font-size: 10px; }
+.pv-form { display: flex; gap: 8px; }
+.pv-notice { padding: 10px 12px; border: 1px solid transparent; border-radius: 6px; box-shadow: 0 4px 14px var(--p-shadow); }
+.pv-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.pv-btn { padding: 3px 12px; border-radius: 4px; }
+.pv-remote { margin: -3px 8px -3px -12px; padding: 3px 8px; }
 
 .change { display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 16px; border-top: 1px solid var(--p-border-soft); cursor: pointer; }
 .change:hover { background: var(--p-hover); }

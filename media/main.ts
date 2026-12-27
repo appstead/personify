@@ -6,6 +6,7 @@ import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
 import { computeKb, kbView, renderKbFile, renderKbRows, wireHotkeys } from './hotkeys.js';
 import { openImportDialog } from './importDialog.js';
+import { PREVIEWS, PV_PROPS, themeVar } from './previews.js';
 import { S, TABS, cancelPending, flushPending, isMac, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
 
@@ -257,6 +258,8 @@ const themeNote = (area: Area): string =>
     ? `<div class="theme-note muted small ${S.prefs?.themeMode === 'current' ? '' : 'hidden'}">Fonts, sizes and other settings here apply to every theme: VS Code keeps only colors per theme.</div>`
     : '';
 
+const shownValue = (v: SettingValue): string => (typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
+
 function settingControl(item: SettingItem): string {
   switch (item.type) {
     case 'number':
@@ -271,7 +274,7 @@ function settingControl(item: SettingItem): string {
         <div class="font-sample">Aa Bb 0O il1 {} =&gt; !=</div>
       </div>`;
     case 'enum':
-      return `<select class="select"><option value="">Default</option>${item.options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`;
+      return `<select class="select"><option value="">Default</option>${item.options.map((o) => `<option value="${esc(String(o))}">${esc(shownValue(o))}</option>`).join('')}</select>`;
     case 'boolean':
       return `<div class="seg"><button data-val="">Default</button><button data-val="true">On</button><button data-val="false">Off</button></div>`;
     default: {
@@ -294,130 +297,6 @@ function appearanceRow(item: AreaItem): string {
     <button class="icon-btn reset" data-action="reset-item" title="Reset to default">↺</button>
   </div>`;
 }
-
-// ---------- appearance preview ----------
-// Each preview element names what drives it: data-pv="bg:editor.background fg:editor.foreground".
-// A customized color is used as is, anything else reads the live theme variable, so the preview is the user's real setup.
-// `~:key` only marks the element as where that setting shows up.
-
-const PV_PROPS: Record<string, string> = {
-  bg: 'background-color',
-  fg: 'color',
-  bc: 'border-color',
-  bt: 'border-top-color',
-  bb: 'border-bottom-color',
-  bl: 'border-left-color',
-  br: 'border-right-color',
-  ol: 'outline-color',
-};
-const themeVar = (key: string, fallback: string): string => `var(--vscode-${key.replace(/\./g, '-')}${fallback})`;
-const pvTok = (itemId: string, text: string): string => `<span class="pt" data-item="${itemId}">${esc(text)}</span>`;
-interface PvOpts {
-  /** What drives the element, e.g. `bg:editor.background fg:editor.foreground`. */
-  spec: string;
-  cls?: string;
-  tag?: 'div' | 'span';
-}
-const pv = ({ spec, cls = '', tag = 'div' }: PvOpts, html: string): string => `<${tag} class="${cls}" data-pv="${spec}">${html}</${tag}>`;
-
-function editorPreview(): string {
-  const ln = (n: number, active = false): string => pv({ spec: active ? 'fg:editorLineNumber.activeForeground' : 'fg:editorLineNumber.foreground', cls: 'pv-ln', tag: 'span' }, String(n));
-  const guide = (active = false): string => pv({ spec: active ? 'bl:editorIndentGuide.activeBackground1' : 'bl:editorIndentGuide.background1', cls: 'pv-guide', tag: 'span' }, '  ');
-  const lines: readonly string[] = [
-    `${pvTok('kw.import', 'import')} { createServer } ${pvTok('kw.import', 'from')} ${pvTok('lit.string', "'node:http'")};`,
-    '',
-    `${pvTok('kw.decl', 'const')} ${pvTok('id.const', 'PORT')} = ${pvTok('lit.number', '8080')};`,
-    '',
-    `${pvTok('kw.import', 'export')} ${pvTok('kw.func', 'function')} ${pvTok('fn.decl', 'start')}(${pvTok('id.param', 'name')}: ${pvTok('type.primitive', 'string')}) ${pv({ spec: 'bg:editorBracketMatch.background', cls: 'pv-mark', tag: 'span' }, '{')}`,
-    `${guide(true)}${pvTok('kw.decl', 'const')} ${pvTok('id.var', 'server')} = ${pvTok('fn.call', 'createServer')}((req, res) ${pvTok('kw.arrow', '=>')} {${pv({ spec: 'bg:editorCursor.foreground', cls: 'pv-cursor', tag: 'span' }, '')}`,
-    `${guide(true)}${guide()}res.${pvTok('fn.call', 'end')}(\`${pv({ spec: 'bg:editor.selectionBackground', cls: 'pv-mark', tag: 'span' }, 'Hello')}, \${${pv({ spec: 'bg:editor.wordHighlightBackground', cls: 'pv-mark', tag: 'span' }, 'name')}}\`);`,
-    `${guide(true)}});`,
-    `${guide(true)}${pv({ spec: 'fg:editorWhitespace.foreground', cls: 'pv-ws', tag: 'span' }, '··')}${pvTok('cmt', '// listen on the shared port')}`,
-    `${guide(true)}${pvTok('id.var', 'server')}.${pvTok('fn.call', 'listen')}(${pv({ spec: 'bg:editor.findMatchBackground', cls: 'pv-mark', tag: 'span' }, 'PORT')});`,
-    `${pv({ spec: 'bg:editorBracketMatch.background', cls: 'pv-mark', tag: 'span' }, '}')}`,
-  ];
-  const CURRENT = 5;
-  const body = lines
-    .map((html, i) => {
-      const cls = i === CURRENT ? 'pv-line pv-current' : 'pv-line';
-      const spec = i === CURRENT ? 'bg:editor.lineHighlightBackground ol:editor.lineHighlightBorder ~:editor.renderLineHighlight' : '';
-      return `<div class="${cls}" data-pv="${spec}">${html || ' '}</div>`;
-    })
-    .join('')
-    // The other match of the search for PORT.
-    .replace(`${pvTok('id.const', 'PORT')}`, pv({ spec: 'bg:editor.findMatchHighlightBackground', cls: 'pv-mark', tag: 'span' }, 'PORT'));
-  return pv({ spec: 'bg:editor.background fg:editor.foreground', cls: 'pv pv-editor' }, `${pv({ spec: 'bg:editorGroupHeader.tabsBackground bb:tab.border', cls: 'pv-tabs' }, `${pv({ spec: 'bg:tab.activeBackground fg:tab.activeForeground bt:tab.activeBorderTop br:tab.border', cls: 'pv-tab active' }, 'server.ts')}${pv({ spec: 'bg:tab.inactiveBackground fg:tab.inactiveForeground br:tab.border', cls: 'pv-tab' }, 'routes.ts')}`)}
-    <div class="pv-body">
-      ${pv({ spec: 'bg:editorGutter.background', cls: 'pv-gutter' }, lines.map((_, i) => ln(i + 1, i === CURRENT)).join(''))}
-      ${pv({ spec: '~:editor.fontFamily ~:editor.fontSize ~:editor.fontWeight ~:editor.lineHeight ~:editor.letterSpacing ~:editor.fontLigatures ~:editor.cursorStyle ~:editor.cursorBlinking ~:editor.bracketPairColorization.enabled', cls: 'pv-code' }, body)}
-      ${pv({ spec: 'bl:editorRuler.foreground', cls: 'pv-ruler', tag: 'span' }, '')}
-      ${pv({ spec: 'bg:minimap.background ~:editor.minimap.enabled', cls: 'pv-minimap' }, '<i></i><i></i><i></i><i></i><i></i><i></i>')}
-    </div>
-    ${pv({ spec: 'bg:editorSuggestWidget.background ~:editorWidget.background', cls: 'pv-widget' }, `${pv({ spec: 'bg:editorSuggestWidget.selectedBackground', cls: 'pv-suggest active' }, 'createServer')}<div class="pv-suggest">createSecureServer</div>`)}
-    ${pv({ spec: 'bg:editorHoverWidget.background', cls: 'pv-hover' }, '<b>function</b> createServer(): Server')}`);
-}
-
-function sidebarPreview(): string {
-  interface TreeNode {
-    depth: number;
-    label: string;
-    spec?: string;
-    cls?: string;
-    /** The git status letter shown on the right. */
-    git?: string;
-  }
-  const GUIDE = '<span class="pv-tguide" data-pv="bc:tree.indentGuidesStroke ~:workbench.tree.renderIndentGuides ~:workbench.tree.indent"></span>';
-  const node = ({ depth, label, spec = '', cls = '', git = '' }: TreeNode): string =>
-    `<div class="pv-node d${depth} ${cls}" data-pv="${spec}">${GUIDE.repeat(depth)}<span class="pv-label">${esc(label)}</span>${git ? `<span class="pv-git">${esc(git)}</span>` : ''}</div>`;
-  const status = (name: string): string => `fg:gitDecoration.${name}ResourceForeground`;
-  const tree = [
-    node({ depth: 0, label: '▾ src', cls: 'pv-expanded' }),
-    node({ depth: 1, label: '▾ core', cls: 'pv-expanded' }),
-    node({ depth: 0, label: '▾ src/core', cls: 'pv-compact', spec: '~:explorer.compactFolders' }),
-    node({ depth: 2, label: 'customizations.ts', spec: status('modified'), git: 'M' }),
-    node({ depth: 2, label: 'profile.ts', spec: status('untracked'), git: 'U' }),
-    node({ depth: 2, label: 'merge.ts', spec: status('conflicting'), git: '!' }),
-    node({ depth: 1, label: 'panel.ts', spec: `${status('modified')} bg:list.hoverBackground`, git: 'M' }),
-    node({ depth: 0, label: '▾ media' }),
-    node({ depth: 1, label: 'main.ts', spec: 'bg:list.activeSelectionBackground fg:list.activeSelectionForeground ol:list.focusOutline ~:list.inactiveSelectionBackground', cls: 'pv-selected' }),
-    node({ depth: 1, label: 'theme.css', spec: status('added'), git: 'A' }),
-    node({ depth: 0, label: '▸ dist', spec: status('ignored') }),
-    node({ depth: 0, label: 'CHANGELOG.md', spec: status('deleted'), cls: 'pv-deleted', git: 'D' }),
-  ].join('');
-  const act = (glyph: string, spec: string, extra = ''): string => `<span class="pv-act ${extra}" data-pv="${spec}">${glyph}</span>`;
-  return pv({ spec: '~:workbench.sideBar.location ~:window.zoomLevel', cls: 'pv pv-workbench' }, `${pv({ spec: 'bg:activityBar.background', cls: 'pv-activity' }, `${act('⧉', 'fg:activityBar.foreground bl:activityBar.activeBorder', 'active')}${act('⌕', 'fg:activityBar.inactiveForeground')}${act('⑂', 'fg:activityBar.inactiveForeground', 'with-badge')}${pv({ spec: 'bg:activityBarBadge.background fg:activityBarBadge.foreground', cls: 'pv-badge', tag: 'span' }, '3')}${act('▷', 'fg:activityBar.inactiveForeground')}`)}
-    ${pv({ spec: 'bg:sideBar.background fg:sideBar.foreground br:sideBar.border', cls: 'pv-side' }, `${pv({ spec: 'fg:sideBarTitle.foreground', cls: 'pv-side-title' }, 'EXPLORER')}${pv({ spec: 'bg:sideBarSectionHeader.background fg:sideBarSectionHeader.foreground', cls: 'pv-section' }, '▾ PERSONIFY')}<div class="pv-tree">${tree}</div>`)}
-    <div class="pv-editor-stub"></div>`);
-}
-
-function terminalPreview(): string {
-  const a = (color: string, text: string): string => pv({ spec: `fg:terminal.ansi${color}`, tag: 'span' }, esc(text));
-  const prompt = `${a('Green', 'you')} ${a('Blue', '~/project')} ${a('Magenta', 'main')} $ `;
-  const lines = [
-    `${prompt}git status -s`,
-    `${a('Yellow', ' M')} src/panel.ts`,
-    `${a('Red', ' D')} CHANGELOG.md`,
-    `${a('BrightGreen', '??')} src/core/profile.ts`,
-    `${prompt}npm test`,
-    `${a('BrightBlack', '> personify@0.1.0 test')}`,
-    `${a('Green', '  ✔')} parses keybindings.json`,
-    `${a('Red', '  ✖')} exports a profile ${a('Cyan', '(3 ≠ 4)')}`,
-    `${a('BrightYellow', '  ⚠')} 1 test skipped`,
-    `${prompt}${pv({ spec: 'bg:terminal.selectionBackground', cls: 'pv-mark', tag: 'span' }, 'npm run build')}${pv({ spec: 'bg:terminalCursor.foreground fg:terminalCursor.background ~:terminal.integrated.cursorStyle ~:terminal.integrated.cursorBlinking', cls: 'pv-tcursor', tag: 'span' }, ' ')}`,
-  ];
-  const names = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
-  const palette = ['', 'Bright']
-    .map((b) => `<div class="pv-palette">${names.map((n) => pv({ spec: `bg:terminal.ansi${b}${n}`, cls: 'pv-chip', tag: 'span' }, '')).join('')}</div>`)
-    .join('');
-  return pv({ spec: 'bg:panel.background bt:panel.border', cls: 'pv pv-panel' }, `<div class="pv-ptabs">${pv({ spec: 'fg:panelTitle.inactiveForeground', cls: 'pv-ptab', tag: 'span' }, 'PROBLEMS')}${pv({ spec: 'fg:panelTitle.inactiveForeground', cls: 'pv-ptab', tag: 'span' }, 'OUTPUT')}${pv({ spec: 'fg:panelTitle.activeForeground bb:panelTitle.activeBorder', cls: 'pv-ptab active', tag: 'span' }, 'TERMINAL')}</div>
-    <div class="pv-term-wrap">
-      ${pv({ spec: 'bg:terminal.background fg:terminal.foreground ~:terminal.integrated.fontFamily ~:terminal.integrated.fontSize ~:terminal.integrated.fontWeight ~:terminal.integrated.fontWeightBold ~:terminal.integrated.lineHeight ~:terminal.integrated.letterSpacing ~:terminal.integrated.minimumContrastRatio', cls: 'pv-term' }, `${lines.map((l) => `<div class="pv-tline">${l}</div>`).join('')}${palette}`)}
-      ${pv({ spec: 'bg:terminal.background fg:terminal.foreground bl:terminal.border', cls: 'pv-term pv-split' }, `<div class="pv-tline">${a('BrightBlack', 'zsh')}</div>`)}
-    </div>
-    ${pv({ spec: 'bg:statusBar.background fg:statusBar.foreground', cls: 'pv-status' }, '⎇ main  ✖ 1  ⚠ 1')}`);
-}
-
-const PREVIEWS: Record<string, () => string> = { editor: editorPreview, sidebar: sidebarPreview, terminal: terminalPreview };
 
 /** The effective value of a setting: what is set here, else what applies, else the default. */
 function settingNow(key: string): SettingValue | null {
@@ -461,6 +340,8 @@ function syncPreview(): void {
     root.classList.toggle('cursor-underline', String(settingNow('editor.cursorStyle')).startsWith('underline'));
     root.dataset.lineHighlight = String(settingNow('editor.renderLineHighlight') ?? 'line');
     root.classList.toggle('no-minimap', settingNow('editor.minimap.enabled') === false);
+    root.classList.toggle('no-brackets', settingNow('editor.bracketPairColorization.enabled') === false);
+    root.classList.toggle('no-inlay', String(settingNow('editor.inlayHints.enabled')).startsWith('off'));
     for (const span of $$('.pt', code)) span.style.cssText = cssFor(shownStyle(styleKey('jsts', span.dataset.item ?? '')));
   }
   const term = $$('.pv-term', root);
@@ -481,7 +362,7 @@ function renderChanges(): void {
   const area = S.catalog.areas.find((a) => a.id === S.area);
   const state = S.appearance;
   if (!box || !area || !state) return;
-  const shown = (v: SettingValue | null): string => (v === null || v === '' ? 'default' : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
+  const shown = (v: SettingValue | null): string => (v === null || v === '' ? 'default' : shownValue(v));
   const rows = area.groups
     .flatMap((g) => g.items)
     .flatMap((item) => {
@@ -596,7 +477,7 @@ function syncAppearance(): void {
     if (select) {
       if (document.activeElement !== select) select.value = own;
       const first = select.options[0];
-      if (first) first.textContent = `Default (${shown ?? ''})`;
+      if (first) first.textContent = `Default (${shown === null ? '' : shownValue(shown)})`;
     }
     const seg = $opt('.seg', row);
     if (seg) {
@@ -631,6 +512,12 @@ function setSetting(key: string, value: SettingValue | null, ms?: number): void 
   queueSend(`s:${key}`, () => send({ type: 'setSettings', changes: { [key]: value } }), ms);
 }
 
+/** The option a list shows as text: `true` and `"true"` are different values in settings.json. */
+function enumValue(key: string, text: string): SettingValue | null {
+  const item = S.catalog.areas.flatMap((a) => a.groups.flatMap((g) => g.items)).find((i) => i.kind === 'setting' && i.key === key);
+  return item?.kind === 'setting' && item.type === 'enum' ? (item.options.find((o) => String(o) === text) ?? null) : null;
+}
+
 function wireAppearance(): void {
   const root = $('#tab-appearance');
   const onColor = (ctl: HTMLElement, value: string | null): void => setColor(ctl.closest<HTMLElement>('.row')?.dataset.key ?? '', value);
@@ -658,7 +545,7 @@ function wireAppearance(): void {
       $('.font-sample', row).style.fontFamily = t.value;
       setSetting(key, t.value.trim() || null, 600);
     } else if (t.classList.contains('select') && e.type === 'change') {
-      setSetting(key, t.value === '' ? null : t.value, 0);
+      setSetting(key, enumValue(key, t.value), 0);
     }
   };
   root.addEventListener('input', onInput);
