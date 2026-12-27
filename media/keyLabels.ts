@@ -1,5 +1,6 @@
 // Key presses as keybindings.json writes them, and shortcuts as key caps.
 import { esc } from './dom.js';
+import { letterOf } from '../src/core/keys.js';
 import { S, isMac } from './state.js';
 
 const CODE_MAP: Record<string, string> = {
@@ -15,10 +16,9 @@ const MODIFIER_CODES = /^(Shift|Control|Alt|Meta|OS|CapsLock|Fn)/;
 
 export function keyFromEvent(e: KeyboardEvent): string | null {
   if (MODIFIER_CODES.test(e.code) || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return null;
-  let k = CODE_MAP[e.code];
+  let k = letterOf(e) ?? CODE_MAP[e.code];
   if (!k) {
-    if (/^Key[A-Z]$/.test(e.code)) k = e.code.slice(3).toLowerCase();
-    else if (/^Digit\d$/.test(e.code)) k = e.code.slice(5);
+    if (/^Digit\d$/.test(e.code)) k = e.code.slice(5);
     else if (/^F\d{1,2}$/.test(e.code)) k = e.code.toLowerCase();
     else if (/^Numpad\d$/.test(e.code)) k = `numpad${e.code.slice(6)}`;
     else k = (e.key || '').toLowerCase();

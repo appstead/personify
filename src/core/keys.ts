@@ -14,6 +14,19 @@ export function normalizeKey(key: string): string {
     .join(' ');
 }
 
+/**
+ * The key of a press on a letter; null for any other. keybindings.json names a key by what the layout types, not by its
+ * place: on QWERTZ the one at `KeyY` is Z, on Dvorak the one at `KeyW` is a comma. When it types neither a Latin letter
+ * nor such a sign (another alphabet, Alt on macOS), the place decides.
+ */
+export function letterOf({ code, key }: { readonly code: string; readonly key: string }): string | null {
+  const typed = key.toLowerCase();
+  if (/^[a-z]$/.test(typed)) return typed;
+  const place = /^Key([A-Z])$/.exec(code)?.[1];
+  if (!place) return null;
+  return /^[-=[\]\\;',./`]$/.test(typed) ? typed : place.toLowerCase();
+}
+
 /** macOS has both Cmd and Ctrl; everywhere else Ctrl does the job of Cmd. */
 export type KeySystem = 'mac' | 'other';
 
