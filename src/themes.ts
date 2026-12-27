@@ -11,6 +11,21 @@ const files: ThemeFiles = {
   read: async (file) => new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(file))),
 };
 
+const setting = (key: string): unknown => vscode.workspace.getConfiguration().get<unknown>(key);
+
+/** VS Code picks the light or the dark theme by the system, and `workbench.colorTheme` does nothing. */
+export const followsSystemTheme = (): boolean => setting('window.autoDetectColorScheme') === true;
+
+/** What the name of the active theme depends on, besides the system. */
+export const THEME_NAME_KEYS: readonly string[] = ['workbench.colorTheme', 'window.autoDetectColorScheme', 'workbench.preferredDarkColorTheme', 'workbench.preferredLightColorTheme'];
+
+/** The name of the active color theme, as `[…]` blocks spell it; empty when it is not known. */
+export function activeTheme(): string {
+  const { kind } = vscode.window.activeColorTheme;
+  const preferred = kind === vscode.ColorThemeKind.Dark ? 'workbench.preferredDarkColorTheme' : kind === vscode.ColorThemeKind.Light ? 'workbench.preferredLightColorTheme' : null;
+  return str(setting(followsSystemTheme() && preferred ? preferred : 'workbench.colorTheme')) ?? '';
+}
+
 /** The file of the installed color theme called `theme` (its id, or its label when it has none); null when none is. */
 function themeFile(theme: string): string | null {
   for (const ext of vscode.extensions.all) {

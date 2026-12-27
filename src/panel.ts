@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as catalog from './catalog';
 import { RULE_PREFIX, SEMANTIC_ENABLED, TOKENS } from './core/customizations';
-import { errorMessage, str } from './core/json';
+import { errorMessage } from './core/json';
 import { countLabel, settingLabel, tokenLabel } from './core/labels';
 import { importShortcuts, importedEntry } from './core/importShortcuts';
 import { diffProfile, parseProfile, profileFile, systemOf } from './core/profile';
@@ -13,7 +13,7 @@ import { parseSnapshots, snapshotInfo, withSnapshot } from './core/snapshots';
 import { customizationRules, itemStyles } from './core/themeSyntax';
 import { parseClientMessage, parsePrefs } from './protocol';
 import { vscodeConfig } from './settings';
-import { ThemeReader } from './themes';
+import { THEME_NAME_KEYS, ThemeReader, activeTheme } from './themes';
 import type { KeybindingStore } from './keybindings';
 import type { Customizations, Snapshot } from './core/customizations';
 import type { EditInfo, Edits } from './core/edits';
@@ -26,10 +26,8 @@ import type { ClientMessage, HostMessage, ToastKind } from './protocol';
 const PREFS_KEY = 'personify.prefs';
 const SNAPSHOTS_KEY = 'personify.snapshots';
 // What the theme's syntax colors depend on.
-const THEME_KEYS = ['workbench.colorTheme', 'editor.tokenColorCustomizations', SEMANTIC_ENABLED];
-const WATCHED_KEYS = ['workbench.colorCustomizations', 'editor.tokenColorCustomizations', 'editor.semanticTokenColorCustomizations', 'workbench.colorTheme', SEMANTIC_ENABLED, ...catalog.SETTING_KEYS];
-
-const activeTheme = (): string => str(vscode.workspace.getConfiguration('workbench').get<unknown>('colorTheme')) ?? '';
+const THEME_KEYS = [...THEME_NAME_KEYS, 'editor.tokenColorCustomizations', SEMANTIC_ENABLED];
+const WATCHED_KEYS = ['workbench.colorCustomizations', 'editor.tokenColorCustomizations', 'editor.semanticTokenColorCustomizations', ...THEME_NAME_KEYS, SEMANTIC_ENABLED, ...catalog.SETTING_KEYS];
 
 type ImportChoice = Pick<Extract<ClientMessage, { type: 'importApply' }>, 'replace' | 'shortcuts' | 'convert'>;
 
@@ -110,6 +108,15 @@ export class PersonifyPanel {
       this.disposables
     );
     this.disposables.push({ dispose: services.edits.onChange(() => this.pushUndo()) });
+    // Following the system changes the theme without changing a setting.
+    vscode.window.onDidChangeActiveColorTheme(
+      () => {
+        this.schedule('state', () => this.pushState());
+        this.schedule('theme', () => void this.pushThemeSyntax());
+      },
+      null,
+      this.disposables
+    );
     this.watchKeybindings();
   }
 
