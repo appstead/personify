@@ -38,7 +38,7 @@ Node 22.14 or newer. `npm ci` once after cloning (it also activates the git hook
 | lint | `npm run lint` |
 | build and test | `npm test` · one file: `npm run build && node --test dist/test/<name>.test.js` |
 
-TypeScript is strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), compiled by `tsc` to `dist/` (git-ignored, `main` is `./dist/extension.js`) in two passes: `tsconfig.json` for the host and tests, `tsconfig.webview.json` for the panel (`dist/media/main.js`).
+TypeScript is strict (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), compiled by `tsc` to `dist/` (git-ignored, `main` is `./dist/extension.js`) in two passes: `tsconfig.json` for the host and tests, `tsconfig.webview.json` for the panel, as ES modules (`dist/webview/media/main.js`).
 
 There is no bundler: `jsonc-parser` ships in the `.vsix` as `node_modules/jsonc-parser`. A new file in the root ends up in the `.vsix` unless `.vscodeignore` lists it.
 

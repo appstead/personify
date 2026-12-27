@@ -30,8 +30,9 @@ const WIN = process.platform === 'win32';
 const NAME = 'personify';
 const TAG_PREFIX = `${NAME}-v`;
 const CHANGELOG = 'CHANGELOG.md';
-/** What the panel loads: the .vsix must hold it besides the main script, icon and readme. */
-const PANEL = ['media/main.css', 'media/icon.svg', 'dist/media/main.js'];
+/** What the panel loads: the .vsix must hold it besides the main script, icon and readme, with every module of the built page. */
+const PANEL = ['media/main.css', 'media/icon.svg'];
+const PAGE = 'dist/webview';
 /** The files a release writes. */
 const RELEASE_FILES = ['package.json', 'package-lock.json', CHANGELOG];
 /** The rules of release.config.cjs: the same preset for the version and for the notes. */
@@ -204,12 +205,13 @@ function verifyVsix(vsix, version) {
   const inPackage = (file) => `extension/${path.posix.normalize(file)}`;
   // What the extension loads at run time ships with it: there is no bundler.
   const dependencies = Object.keys(manifest.dependencies).map((name) => `extension/node_modules/${name}/`);
-  for (const need of [inPackage(manifest.main), inPackage(manifest.icon), ...PANEL.map(inPackage), 'extension/readme.md', 'extension/changelog.md']) {
+  const modules = fs.readdirSync(path.join(ROOT, PAGE), { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => path.posix.join(PAGE, f.split(path.sep).join('/')));
+  for (const need of [inPackage(manifest.main), inPackage(manifest.icon), ...[...PANEL, ...modules].map(inPackage), 'extension/readme.md', 'extension/changelog.md']) {
     if (!entries.some((e) => e.toLowerCase() === need.toLowerCase())) problems.push(`${need} is missing`);
   }
   for (const dir of dependencies) if (!entries.some((e) => e.startsWith(dir))) problems.push(`${dir} is missing`);
   const inDependency = (e) => dependencies.some((dir) => e.startsWith(dir));
-  const stray = entries.filter((e) => (/^extension\/(src|test|dist\/test|scripts|node_modules|\.[^/]+)(\/|$)/.test(e) && !inDependency(e)) || /\.ts$/.test(e) || /^extension\/claude\.md$/i.test(e));
+  const stray = entries.filter((e) => (/^extension\/(src|test|dist\/test|scripts|node_modules|\.[^/]+)(\/|$)/.test(e) && !inDependency(e)) || /\.ts$/.test(e) || /^extension\/((claude|roadmap|ai_personal[^/]*)\.md|docs\/)/i.test(e));
   if (stray.length) problems.push(`it ships what it should not: ${stray.slice(0, 5).join(', ')}${stray.length > 5 ? '…' : ''}`);
   const size = fs.statSync(vsix).size;
   if (size > 1024 * 1024) problems.push(`it is ${(size / 1024 / 1024).toFixed(1)} MB`);

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMissing, applyEdit, buildRows, humanize, normalizeKey, parseDefaultKeybindings, parseKeybindings } from '../src/core/keybindings';
+import { addMissing, applyEdit, buildRows, humanize, parseDefaultKeybindings, parseKeybindings } from '../src/core/keybindings';
+import { normalizeKey } from '../src/core/keys';
 import type { KeybindingEdit } from '../src/core/types';
 
 const apply = (text: string, edit: KeybindingEdit): unknown[] | null => parseKeybindings(applyEdit(text, parseKeybindings(text) ?? [], edit));

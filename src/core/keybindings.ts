@@ -2,6 +2,7 @@
 // so the user's comments and formatting survive.
 import * as jsonc from 'jsonc-parser';
 import { isRecord, str } from './json';
+import { normalizeKey } from './keys';
 import type { JsonObject } from './json';
 import type { KeybindingEdit, KeybindingRow } from './types';
 
@@ -15,20 +16,6 @@ export interface Binding {
   /** Empty: always. */
   readonly when: string;
   readonly args: unknown;
-}
-
-// "cmd+shift+p" and "shift+cmd+p" are the same binding.
-export function normalizeKey(key: string): string {
-  return key
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .map((chord) => {
-      const parts = chord.split('+');
-      const last = parts.pop() ?? '';
-      return [...parts.sort(), last].join('+');
-    })
-    .join(' ');
 }
 
 /** A readable title for a command that has none: `workbench.action.files.saveAll` → `Files: Save All`. */

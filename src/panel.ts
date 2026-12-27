@@ -74,7 +74,7 @@ export class PersonifyPanel {
     );
 
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
-    const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'media');
+    const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
     this.panel = vscode.window.createWebviewPanel('personify', 'Personify', vscode.ViewColumn.Active, {
       enableScripts: true,
       retainContextWhenHidden: true,
@@ -371,7 +371,7 @@ export class PersonifyPanel {
     const webview = this.panel.webview;
     const nonce = crypto.randomBytes(16).toString('base64');
     const css = webview.asWebviewUri(vscode.Uri.joinPath(media, 'main.css'));
-    const js = webview.asWebviewUri(vscode.Uri.joinPath(scripts, 'main.js'));
+    const js = webview.asWebviewUri(vscode.Uri.joinPath(scripts, 'media', 'main.js'));
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -384,7 +384,7 @@ export class PersonifyPanel {
 <body>
   <div id="app"></div>
   <div id="toasts"></div>
-  <script nonce="${nonce}" src="${js}"></script>
+  <script type="module" nonce="${nonce}" src="${js}"></script>
 </body>
 </html>`;
   }

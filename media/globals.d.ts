@@ -1,4 +1,4 @@
-// The panel is one plain script (main.js), not a module. What the host sends and accepts is typed by src/protocol.ts.
+// Types of what the host sends and accepts, from src/, for every module of the panel page. Nothing here exists at run time.
 
 type HostMessage = import('../src/protocol').HostMessage;
 type ClientMessage = import('../src/protocol').ClientMessage;
