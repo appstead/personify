@@ -26,18 +26,27 @@ export function activeTheme(): string {
   return str(setting(followsSystemTheme() && preferred ? preferred : 'workbench.colorTheme')) ?? '';
 }
 
-/** The file of the installed color theme called `theme` (its id, or its label when it has none); null when none is. */
-function themeFile(theme: string): string | null {
+export interface InstalledTheme {
+  /** Its id, or its label when it has none: the name settings use. */
+  readonly name: string;
+  readonly label: string;
+  readonly file: string;
+}
+
+export function installedThemes(): InstalledTheme[] {
+  const found: InstalledTheme[] = [];
   for (const ext of vscode.extensions.all) {
     // packageJSON is whatever the extension ships, so it is narrowed here.
     const pkg: unknown = ext.packageJSON;
     const contributes = isRecord(pkg) ? pkg.contributes : undefined;
     for (const t of records(isRecord(contributes) ? contributes.themes : undefined)) {
       const file = str(t.path);
-      if (file && (str(t.id) ?? str(t.label)) === theme) return path.join(ext.extensionPath, file);
+      const label = str(t.label);
+      const name = str(t.id) ?? label;
+      if (file && name) found.push({ name, label: label ?? name, file: path.join(ext.extensionPath, file) });
     }
   }
-  return null;
+  return found;
 }
 
 /** The syntax colors of the installed theme `theme`, read once per theme until extensions change. */
@@ -48,7 +57,7 @@ export class ThemeReader implements vscode.Disposable {
   read(theme: string): Promise<{ tokens: ThemeTokens; problem: ThemeProblem }> {
     let found = this.cache.get(theme);
     if (!found) {
-      const file = themeFile(theme);
+      const file = installedThemes().find((t) => t.name === theme)?.file;
       found = file ? loadTheme(file, files) : Promise.resolve({ tokens: NONE, problem: 'notFound' as const });
       this.cache.set(theme, found);
     }

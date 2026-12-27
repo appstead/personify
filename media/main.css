@@ -500,6 +500,9 @@ kbd {
 
 /* ---------- profiles ---------- */
 .check { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+/* A card's title with a button beside it. */
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 16px; }
+.setup-tip { padding: 10px 16px 14px; }
 .setup-card { padding: 8px 4px 14px; }
 .setup-card > h3 { font-size: 14px; padding-bottom: 2px; }
 .setup-card > p { margin: 0 16px 14px; }

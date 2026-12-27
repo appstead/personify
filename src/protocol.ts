@@ -2,6 +2,7 @@ import { isRecord, records, settingValue, str } from './core/json';
 import type { Area, Language } from './catalog/types';
 import type { JsonObject } from './core/json';
 import type { ProfileDiff } from './core/profile';
+import type { SetupId, SetupInfo } from './core/setups';
 import type { SnapshotId, SnapshotInfo } from './core/snapshots';
 import type { AppearanceState, CustomRule, ImportShortcut, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
 
@@ -42,6 +43,7 @@ export type HostMessage =
   | { type: 'focusTab'; tab: Tab }
   | { type: 'state'; prefs: PrefsView; appearance: AppearanceState; syntax: SyntaxState; overrides: Overrides }
   | ({ type: 'keybindings' } & KeybindingsState)
+  | { type: 'setups'; list: readonly SetupInfo[] }
   | { type: 'snapshots'; list: readonly SnapshotInfo[]; sessionStart: number }
   /** What the active theme (plus the user's own token colors) gives each catalog token, by `langId/itemId`. */
   | { type: 'themeSyntax'; theme: string; items: Readonly<Record<string, TokenStyle>>; problem: ThemeProblem }
@@ -80,7 +82,13 @@ export type ClientMessage =
   /** Confirmed in the panel; the host takes a snapshot first. */
   | { type: 'resetAll' }
   | { type: 'revertSession' }
-  | { type: 'restoreSnapshot'; id: SnapshotId };
+  | { type: 'restoreSnapshot'; id: SnapshotId }
+  | { type: 'deleteSnapshot'; id: SnapshotId }
+  | { type: 'saveSnapshot'; name: string }
+  /** Replaces the setup of that name, if there is one. */
+  | { type: 'saveSetup'; name: string }
+  | { type: 'applySetup'; id: SetupId }
+  | { type: 'deleteSetup'; id: SetupId };
 
 const SCOPES: readonly Scope[] = ['user', 'workspace'];
 const THEME_MODES: readonly ThemeMode[] = ['all', 'current'];
@@ -153,9 +161,20 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { type: raw.type };
     case 'importApply':
       return { type: 'importApply', replace: raw.replace === true, convert: raw.convert === true, shortcuts: (Array.isArray(raw.shortcuts) ? raw.shortcuts : []).flatMap((v) => index(v) ?? []) };
-    case 'restoreSnapshot': {
+    case 'restoreSnapshot':
+    case 'deleteSnapshot': {
       const id = str(raw.id);
-      return id ? { type: 'restoreSnapshot', id: id as SnapshotId } : null;
+      return id ? { type: raw.type, id: id as SnapshotId } : null;
+    }
+    case 'applySetup':
+    case 'deleteSetup': {
+      const id = str(raw.id);
+      return id ? { type: raw.type, id: id as SetupId } : null;
+    }
+    case 'saveSnapshot':
+    case 'saveSetup': {
+      const name = str(raw.name)?.trim().slice(0, 80);
+      return name ? { type: raw.type, name } : null;
     }
     case 'openSettingsJson':
       return { type: 'openSettingsJson', scope: parsePrefs(raw).scope };

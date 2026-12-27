@@ -4,14 +4,15 @@ import { TEXT_ON } from '../src/catalog/contrast.js';
 import { hasStyle } from '../src/core/style.js';
 import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorControl.js';
 import { syncContrast } from './contrast.js';
-import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
 import { computeKb, kbView, renderKbFile, renderKbRows, showCommand, wireHotkeys } from './hotkeys.js';
 import { openImportDialog } from './importDialog.js';
 import { PREVIEWS, PV_PROPS, themeVar } from './previews.js';
+import { renderSetup, renderSetups, renderSnapshots, wireProfiles } from './profiles.js';
+import type { SetupCounts } from './profiles.js';
 import { searchFieldHtml, wireSearch } from './search.js';
 import type { Place } from './search.js';
-import { S, TABS, cancelPending, flushPending, isMac, persist, queueSend, send, toTab } from './state.js';
+import { S, TABS, cancelPending, flushPending, isMac, openSettings, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
 
 const app = $('#app');
@@ -129,8 +130,6 @@ function undo(id: number | null): void {
   flushPending();
   send({ type: 'undo', id });
 }
-
-const openSettings = (scope?: Scope): void => send({ type: 'openSettingsJson', scope: scope ?? S.prefs?.scope ?? 'user' });
 
 /** Says under a row's label that another place wins, and offers to go there. */
 function syncOverride(row: HTMLElement, o: Override | undefined): void {
@@ -1211,146 +1210,6 @@ function wireSyntax(): void {
   });
 }
 
-// ---------- profiles ----------
-
-interface SetupCounts {
-  hotkeys: number;
-  appearance: number;
-  syntax: number;
-}
-let setup: SetupCounts = { hotkeys: 0, appearance: 0, syntax: 0 };
-
-function wireProfiles(): void {
-  const root = $('#tab-profiles');
-  root.innerHTML = `
-    <div class="content wide">
-      <div class="content-head">
-        <div><h2>Profiles & backup</h2><p>Save your setup to a file, move it to another machine, or roll back.</p></div>
-        <div class="actions"><button class="btn secondary" data-p="import">Import…</button><button class="btn" data-p="export">Export profile…</button></div>
-      </div>
-      <section class="card setup-card">
-        <h3>Your setup</h3>
-        <p class="muted" id="setup-line"></p>
-        <div class="setup-bar" id="setup-bar"><span class="seg-hotkeys"></span><span class="seg-appearance"></span><span class="seg-syntax"></span></div>
-        <div class="setup-foot">
-          <div class="setup-legend" id="setup-legend"></div>
-          <label class="check"><input type="checkbox" id="exp-kb" checked> Export includes keybindings.json</label>
-        </div>
-      </section>
-      <div class="profiles-grid">
-        <section class="card">
-          <h3>Snapshots <small>Taken before anything that changes a lot, so it can be undone.</small></h3>
-          <div class="timeline" id="snap-list"></div>
-        </section>
-        <div class="profiles-side">
-          <section class="card files-card">
-            <h3>Where things are stored</h3>
-            <div class="file-row"><div><code>settings.json</code><small>Colors, fonts and syntax colors. Save to picks user settings or this workspace's <code>.vscode/settings.json</code>.</small></div><button class="btn ghost" data-p="settings">Open ↗</button></div>
-            <div class="file-row"><div><code>keybindings.json</code><small>Hotkeys, always user-wide. A copy is kept next to it as <code>keybindings.json.personify-backup</code> before the first change of a session.</small></div><button class="btn ghost" data-p="keybindings">Open ↗</button></div>
-          </section>
-          <section class="card danger-card">
-            <h3>Reset Personify customizations</h3>
-            <p>Removes every color, font and syntax rule Personify wrote to the target in the top bar. A snapshot is taken first, so this can be undone.</p>
-            <button class="btn danger" data-p="reset">Reset…</button>
-          </section>
-        </div>
-      </div>
-    </div>`;
-  root.addEventListener('click', (e) => {
-    const t = targetOf(e);
-    const restore = t?.closest<HTMLElement>('[data-restore]');
-    if (restore) {
-      const snap = S.snapshots.find((s) => s.id === restore.dataset.restore);
-      return snap && send({ type: 'restoreSnapshot', id: snap.id });
-    }
-    const b = t?.closest<HTMLElement>('[data-p]');
-    if (!b) return;
-    switch (b.dataset.p) {
-      case 'export':
-        return send({ type: 'export', includeKeybindings: $<HTMLInputElement>('#exp-kb').checked });
-      case 'import':
-        return send({ type: 'import' });
-      case 'revert':
-        return send({ type: 'revertSession' });
-      case 'reset':
-        return openResetDialog();
-      case 'settings':
-        return openSettings();
-      case 'keybindings':
-        return send({ type: 'openKeybindingsJson' });
-    }
-  });
-  renderSnapshots();
-}
-
-function renderSetup(counts: SetupCounts): void {
-  setup = counts;
-  const line = $opt('#setup-line');
-  if (!line) return;
-  const total = counts.hotkeys + counts.appearance + counts.syntax;
-  const parts: readonly (readonly [keyof SetupCounts, string])[] = [
-    ['hotkeys', 'Hotkeys'],
-    ['appearance', 'Appearance'],
-    ['syntax', 'Syntax colors'],
-  ];
-  line.textContent = total ? `${total} customization${total === 1 ? '' : 's'} across ${parts.filter(([k]) => counts[k]).length} area${parts.filter(([k]) => counts[k]).length === 1 ? '' : 's'}` : 'Nothing customized yet: your theme decides everything.';
-  for (const [key] of parts) $(`#setup-bar .seg-${key}`).style.flexGrow = String(counts[key]);
-  $('#setup-bar').classList.toggle('empty', !total);
-  $('#setup-legend').innerHTML = parts.map(([key, label]) => `<span class="legend-item"><i class="dot-${key}"></i>${label} <b>${counts[key]}</b></span>`).join('');
-}
-
-const DAY = 86_400_000;
-/** "Today, 09:14", "Yesterday, 18:40" or "Oct 24". */
-function when(at: number): string {
-  const d = new Date(at);
-  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (at >= today.getTime()) return `Today, ${time}`;
-  if (at >= today.getTime() - DAY) return `Yesterday, ${time}`;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
-function renderSnapshots(): void {
-  const box = $opt('#snap-list');
-  if (!box) return;
-  type Entry = { at: number; html: string };
-  const entries: Entry[] = S.snapshots.map((s) => ({
-    at: s.at,
-    html: `<div class="tl-item"><span class="tl-dot"></span><div class="tl-text"><b>${esc(when(s.at))}</b><small>${esc(s.reason)}</small></div><button class="btn secondary" data-restore="${esc(s.id)}">Restore</button></div>`,
-  }));
-  if (S.sessionStart) {
-    entries.push({
-      at: S.sessionStart,
-      html: `<div class="tl-item"><span class="tl-dot"></span><div class="tl-text"><b>${esc(when(S.sessionStart))}</b><small>This session started</small></div><button class="btn secondary" data-p="revert">Revert to this</button></div>`,
-    });
-  }
-  entries.sort((a, b) => b.at - a.at);
-  box.innerHTML = `<div class="tl-item now"><span class="tl-dot"></span><div class="tl-text"><b>Now</b><small>Your current setup</small></div><span class="badge badge-live">Live</span></div>${entries.map((e) => e.html).join('')}${S.snapshots.length ? '' : '<div class="tl-note muted small">Snapshots appear here before an import, a reset, a revert or a restore.</div>'}`;
-}
-
-function openResetDialog(): void {
-  const n = setup.appearance + setup.syntax;
-  if (!n) return toast('Nothing to reset: Personify has not changed anything here');
-  const p = S.prefs;
-  const target = p ? `${p.scope === 'workspace' ? 'workspace' : 'user'} settings${p.themeMode === 'current' ? ` for “${p.theme}”` : ''}` : 'settings';
-  openDialog({
-    title: 'Reset Personify customizations?',
-    tone: 'danger',
-    body: `<p class="muted">This removes what Personify wrote to ${esc(target)}.</p>
-      <div class="dlg-list">
-        <div class="dlg-row"><span>Appearance<small>colors and fonts</small></span><b class="err-text">${setup.appearance}</b></div>
-        <div class="dlg-row"><span>Syntax colors<small>tokens and custom scopes</small></span><b class="err-text">${setup.syntax}</b></div>
-        <div class="dlg-row"><span>Shortcuts<small>keybindings.json is not touched</small></span><b class="muted">0</b></div>
-      </div>
-      <div class="dlg-note ok">↺ <b>A snapshot is taken first.</b> Undo it any time from Profiles & backup → Snapshots.</div>
-      <div class="modal-actions"><button class="btn secondary" data-d="cancel">Cancel</button><button class="btn danger" data-d="reset">Reset ${n} customization${n === 1 ? '' : 's'}</button></div>`,
-    onAction: (action) => {
-      if (action === 'reset') send({ type: 'resetAll' });
-    },
-  });
-}
-
 // ---------- messages ----------
 
 // Keep local values for keys whose write is still queued.
@@ -1413,6 +1272,9 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
       S.snapshots = msg.list;
       S.sessionStart = msg.sessionStart;
       return renderSnapshots();
+    case 'setups':
+      S.setups = msg.list;
+      return renderSetups();
     case 'themeSyntax':
       S.themeSyntax = { theme: msg.theme, items: msg.items, problem: msg.problem };
       return syncSyntax();

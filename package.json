@@ -66,12 +66,17 @@
       },
       {
         "command": "personify.openAppearance",
-        "title": "Appearance (Sidebar, Editor, Terminal)",
+        "title": "Appearance (Sidebar, Editor, Terminal, Window)",
         "category": "Personify"
       },
       {
         "command": "personify.openSyntax",
         "title": "Syntax Colors",
+        "category": "Personify"
+      },
+      {
+        "command": "personify.switchSetup",
+        "title": "Switch Setup",
         "category": "Personify"
       }
     ],

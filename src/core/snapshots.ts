@@ -1,4 +1,4 @@
-// Snapshots taken before Import, Reset, Revert session and Restore, so each of them can be undone from the Profiles page.
+// Snapshots of everything Personify can change: taken before each big step, so it can be undone, and by the user, with a name.
 import { isRecord, str } from './json';
 import type { Snapshot } from './customizations';
 import type { Scope } from './types';
@@ -14,9 +14,13 @@ export interface SnapshotRecord {
   readonly id: SnapshotId;
   /** Epoch milliseconds. */
   readonly at: number;
-  /** What was about to happen, e.g. "Before importing work.json". */
+  /** What was about to happen, e.g. "Before importing work.json", or the name the user gave it. */
   readonly reason: string;
+  /** The user made it: it stays until they delete it. */
+  readonly named: boolean;
   readonly settings: Snapshot;
+  /** The color theme in user settings, null when unset there. No record at all: restoring leaves the theme alone. */
+  readonly theme: { readonly value: string | null } | null;
   /** keybindings.json as it was; null when it could not be read. */
   readonly keybindings: SavedKeybindings | null;
 }
@@ -26,16 +30,25 @@ export interface SnapshotInfo {
   readonly id: SnapshotId;
   readonly at: number;
   readonly reason: string;
+  readonly named: boolean;
 }
 
 export const MAX_SNAPSHOTS = 10;
+export const MAX_NAMED = 20;
 
-/** The list with `record` added: newest first, at most `max`. */
+/** The list with `record` added, newest first; the oldest fall off past `max`, but never the user's own. */
 export function withSnapshot(list: readonly SnapshotRecord[], record: SnapshotRecord, max = MAX_SNAPSHOTS): SnapshotRecord[] {
-  return [record, ...list.filter((s) => s.id !== record.id)].slice(0, max);
+  let automatic = 0;
+  return [record, ...list.filter((s) => s.id !== record.id)].filter((s) => s.named || ++automatic <= max);
 }
 
-export const snapshotInfo = (list: readonly SnapshotRecord[]): SnapshotInfo[] => list.map(({ id, at, reason }) => ({ id, at, reason }));
+/** The list with one the user made. Throws when there is no room: theirs are not dropped silently. */
+export function withNamed(list: readonly SnapshotRecord[], record: SnapshotRecord, max = MAX_NAMED): SnapshotRecord[] {
+  if (list.filter((s) => s.named).length >= max) throw new Error(`There are ${max} snapshots of yours already. Delete one to make room.`);
+  return [record, ...list];
+}
+
+export const snapshotInfo = (list: readonly SnapshotRecord[]): SnapshotInfo[] => list.map(({ id, at, reason, named }) => ({ id, at, reason, named }));
 
 function savedKeybindings(raw: unknown): SavedKeybindings | null {
   if (!isRecord(raw)) return null;
@@ -57,6 +70,7 @@ export function parseSnapshots(raw: unknown): SnapshotRecord[] {
       const values = settings[scope];
       return isRecord(values) ? { ...values } : {};
     };
-    return [{ id: id as SnapshotId, at: r.at, reason, settings: { user: level('user'), workspace: level('workspace') }, keybindings: savedKeybindings(r.keybindings) }];
+    const theme = isRecord(r.theme) ? { value: str(r.theme.value) || null } : null;
+    return [{ id: id as SnapshotId, at: r.at, reason, named: r.named === true, theme, settings: { user: level('user'), workspace: level('workspace') }, keybindings: savedKeybindings(r.keybindings) }];
   });
 }

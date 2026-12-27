@@ -2,6 +2,8 @@
 
 const vscode = acquireVsCodeApi();
 export const send = (msg: ClientMessage): void => vscode.postMessage(msg);
+/** The settings.json that Save to names, unless told which. */
+export const openSettings = (scope?: Scope): void => send({ type: 'openSettingsJson', scope: scope ?? S.prefs?.scope ?? 'user' });
 
 export const TABS: readonly { id: Tab; label: string; icon: string }[] = [
   { id: 'hotkeys', label: 'Hotkeys', icon: '⌘' },
@@ -53,6 +55,7 @@ interface State {
   /** The shortcut being changed in its row; null when none is. */
   kbEdit: KbEdit | null;
   snapshots: readonly SnapshotInfo[];
+  setups: readonly SetupInfo[];
   /** The active theme's colors for each catalog token; null until the host sends them. */
   themeSyntax: { theme: string; items: Readonly<Record<string, TokenStyle>>; problem: ThemeProblem } | null;
   /** What Undo would undo; null when there is nothing. */
@@ -83,6 +86,7 @@ export const S: State = {
   kbRecordSearch: false,
   kbEdit: null,
   snapshots: [],
+  setups: [],
   themeSyntax: null,
   undo: null,
   sessionStart: 0,

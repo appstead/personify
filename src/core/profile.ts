@@ -106,9 +106,8 @@ export function profileFile({ state, keybindings, now, platform }: ProfileFileAr
   return data;
 }
 
-/** A profile from a file the user picked; null when it is not one. Values of the wrong type are dropped. */
-export function parseProfile(raw: unknown): Profile | null {
-  if (!isRecord(raw) || raw.personify !== 1) return null;
+/** Colors, settings and rules from a file or from storage. Values of the wrong type are dropped. */
+export function parseCustomization(raw: JsonObject): Customization {
   const colors: Record<string, string> = {};
   if (isRecord(raw.colors)) {
     for (const [k, v] of Object.entries(raw.colors)) {
@@ -123,13 +122,12 @@ export function parseProfile(raw: unknown): Profile | null {
       if (value !== null) settings[k] = value;
     }
   }
+  return { colors, settings, textMateRules: records(raw.textMateRules), semanticRules: isRecord(raw.semanticRules) ? raw.semanticRules : {} };
+}
+
+/** A profile from a file the user picked; null when it is not one. */
+export function parseProfile(raw: unknown): Profile | null {
+  if (!isRecord(raw) || raw.personify !== 1) return null;
   const keybindings = records(raw.keybindings).filter((kb) => typeof kb.command === 'string' && typeof kb.key === 'string');
-  return {
-    colors,
-    settings,
-    textMateRules: records(raw.textMateRules),
-    semanticRules: isRecord(raw.semanticRules) ? raw.semanticRules : {},
-    keybindings,
-    system: profileSystem(str(raw.platform), keybindings),
-  };
+  return { ...parseCustomization(raw), keybindings, system: profileSystem(str(raw.platform), keybindings) };
 }

@@ -13,6 +13,7 @@ import type { SettingChange } from './undo';
 export const COLORS = 'workbench.colorCustomizations';
 export const TOKENS = 'editor.tokenColorCustomizations';
 export const SEMANTIC = 'editor.semanticTokenColorCustomizations';
+export const THEME = 'workbench.colorTheme';
 export const SEMANTIC_ENABLED = 'editor.semanticHighlighting.enabled';
 export const RULE_PREFIX = 'personify:';
 export const CUSTOM_PREFIX = 'personify:custom:';
@@ -158,6 +159,18 @@ export class Customizations implements JournaledSettings {
     const obj = isRecord(root) ? root : {};
     mutate(block(obj, target.theme, true));
     await this.writeIfChanged(key, pruned(obj, target.theme), target.scope);
+  }
+
+  // ---------- theme ----------
+
+  /** The VS Code color theme written in user settings; null when none is. */
+  savedTheme(): string | null {
+    return str(this.config.read(THEME, 'user')) || null;
+  }
+
+  /** For setups, and for what brings an earlier theme back; null removes the setting. */
+  setTheme(theme: string | null): Promise<void> {
+    return this.enqueue(() => this.writeIfChanged(THEME, theme ?? undefined, 'user'));
   }
 
   // ---------- appearance ----------

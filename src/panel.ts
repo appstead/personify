@@ -9,22 +9,22 @@ import { errorMessage } from './core/json';
 import { countLabel, settingLabel, tokenLabel } from './core/labels';
 import { importShortcuts, importedEntry } from './core/importShortcuts';
 import { diffProfile, parseProfile, profileFile, systemOf } from './core/profile';
-import { parseSnapshots, snapshotInfo, withSnapshot } from './core/snapshots';
+import { setupInfo } from './core/setups';
+import { snapshotInfo } from './core/snapshots';
 import { customizationRules, itemStyles } from './core/themeSyntax';
 import { parseClientMessage, parsePrefs } from './protocol';
 import { vscodeConfig } from './settings';
 import { THEME_NAME_KEYS, ThemeReader, activeTheme } from './themes';
+import type { Backups, SessionStart } from './backups';
 import type { KeybindingStore } from './keybindings';
-import type { Customizations, Snapshot } from './core/customizations';
+import type { Customizations } from './core/customizations';
 import type { EditInfo, Edits } from './core/edits';
 import type { KeySystem } from './core/keys';
 import type { Profile } from './core/profile';
-import type { SnapshotId, SnapshotRecord } from './core/snapshots';
 import type { ImportShortcut, Prefs, Tab, Target } from './core/types';
 import type { ClientMessage, HostMessage, ToastKind } from './protocol';
 
 const PREFS_KEY = 'personify.prefs';
-const SNAPSHOTS_KEY = 'personify.snapshots';
 // What the theme's syntax colors depend on.
 const THEME_KEYS = [...THEME_NAME_KEYS, 'editor.tokenColorCustomizations', SEMANTIC_ENABLED];
 const WATCHED_KEYS = ['workbench.colorCustomizations', 'editor.tokenColorCustomizations', 'editor.semanticTokenColorCustomizations', ...THEME_NAME_KEYS, SEMANTIC_ENABLED, ...catalog.SETTING_KEYS];
@@ -36,6 +36,7 @@ export interface PanelServices {
   readonly store: KeybindingStore;
   readonly customizations: Customizations;
   readonly edits: Edits;
+  readonly backups: Backups;
 }
 
 export class PersonifyPanel {
@@ -45,10 +46,9 @@ export class PersonifyPanel {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private prefs: Prefs;
-  /** What both levels of settings held when the panel opened, for Revert session. */
-  private readonly snapshot: Snapshot;
-  /** keybindings.json when the panel opened; null when it could not be read. */
-  private readonly keybindingsSnapshot: Promise<{ file: string; text: string } | null>;
+  /** What Revert session goes back to. */
+  private readonly start: SessionStart;
+  private readonly themeSwitches: number;
   private watchedFile: string | undefined;
   /** When the panel opened: Revert session goes back to it. */
   private readonly sessionStart = Date.now();
@@ -76,12 +76,8 @@ export class PersonifyPanel {
     private readonly initialTab: Tab | null
   ) {
     this.prefs = parsePrefs(context.globalState.get<unknown>(PREFS_KEY));
-    this.snapshot = this.customizations.snapshot();
-    const file = this.store.file;
-    this.keybindingsSnapshot = this.store.disk.readText(file).then(
-      (text) => ({ file, text }),
-      () => null
-    );
+    this.start = services.backups.sessionStart();
+    this.themeSwitches = services.backups.themeSwitches;
 
     const media = vscode.Uri.joinPath(context.extensionUri, 'media');
     const scripts = vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview');
@@ -107,7 +103,7 @@ export class PersonifyPanel {
       null,
       this.disposables
     );
-    this.disposables.push({ dispose: services.edits.onChange(() => this.pushUndo()) });
+    this.disposables.push({ dispose: services.edits.onChange(() => this.pushUndo()) }, services.backups.onChange(() => this.pushBackups()));
     // Following the system changes the theme without changing a setting.
     vscode.window.onDidChangeActiveColorTheme(
       () => {
@@ -246,7 +242,7 @@ export class PersonifyPanel {
           catalog: { areas: catalog.AREAS, languages: catalog.LANGUAGES },
         });
         this.pushState();
-        this.pushSnapshots();
+        this.pushBackups();
         this.pushUndo();
         await this.pushThemeSyntax();
         await this.pushKeybindings();
@@ -317,7 +313,23 @@ export class PersonifyPanel {
       case 'revertSession':
         return this.revertSession();
       case 'restoreSnapshot':
-        return this.restore(msg.id);
+        await this.services.backups.restore(msg.id);
+        await this.pushKeybindings();
+        return this.toastWithUndo('Snapshot restored');
+      case 'deleteSnapshot':
+        return this.services.backups.deleteSnapshot(msg.id);
+      case 'saveSnapshot':
+        await this.services.backups.takeSnapshot(msg.name, { withTheme: true, named: true });
+        return this.toast(`Snapshot ${msg.name} saved`, 'success');
+      case 'saveSetup':
+        await this.services.backups.saveSetup(msg.name);
+        return this.toast(`Setup ${msg.name} saved`, 'success');
+      case 'applySetup': {
+        const name = await this.services.backups.applySetup(msg.id);
+        return name === null ? undefined : this.toastWithUndo(`Switched to ${name}`);
+      }
+      case 'deleteSetup':
+        return this.services.backups.deleteSetup(msg.id);
       default: {
         const unknownMessage: never = msg;
         return unknownMessage;
@@ -387,7 +399,7 @@ export class PersonifyPanel {
     const chosen = pending.data.keybindings.filter((_, i) => shortcuts.includes(i)).map((kb) => importedEntry(kb, convert ? pending.convertTo : null));
     let added = 0;
     await this.edit({ label: `Import of ${pending.file}` }, async () => {
-      await this.takeSnapshot(`Before importing ${pending.file}`);
+      await this.services.backups.takeSnapshot(`Before importing ${pending.file}`);
       await this.customizations.importState(target, pending.data, { replace });
       if (chosen.length) added = await this.store.addMissing(chosen);
     });
@@ -401,7 +413,7 @@ export class PersonifyPanel {
   private async resetAll(): Promise<void> {
     const target = this.target;
     await this.edit({ label: 'Reset of Personify customizations' }, async () => {
-      await this.takeSnapshot('Before resetting Personify customizations');
+      await this.services.backups.takeSnapshot('Before resetting Personify customizations');
       await this.customizations.resetAll(target);
     });
     this.toastWithUndo('Personify customizations removed');
@@ -414,48 +426,15 @@ export class PersonifyPanel {
       'Revert'
     );
     if (!ok) return;
-    const keybindings = await this.keybindingsSnapshot;
-    await this.edit({ label: 'Revert of the session' }, async () => {
-      await this.takeSnapshot('Before reverting the session');
-      await this.customizations.restoreSnapshot(this.snapshot);
-      if (keybindings) await this.store.disk.restore(keybindings.file, keybindings.text);
-    });
+    await this.services.backups.revertTo(this.start, this.themeSwitches);
     await this.pushKeybindings();
     this.toastWithUndo('Reverted to the state when the panel was opened');
   }
 
-  // ---------- snapshots ----------
-
-  private snapshots(): SnapshotRecord[] {
-    return parseSnapshots(this.context.globalState.get<unknown>(SNAPSHOTS_KEY));
-  }
-
-  private pushSnapshots(): void {
-    this.post({ type: 'snapshots', list: snapshotInfo(this.snapshots()), sessionStart: this.sessionStart });
-  }
-
-  /** Saves both levels of settings and keybindings.json, so what comes next can be undone. */
-  private async takeSnapshot(reason: string): Promise<void> {
-    const file = this.store.file;
-    const keybindings = await this.store.disk.readText(file).then(
-      (text) => ({ file, text }),
-      () => null
-    );
-    const record: SnapshotRecord = { id: crypto.randomUUID() as SnapshotId, at: Date.now(), reason, settings: this.customizations.snapshot(), keybindings };
-    await this.context.globalState.update(SNAPSHOTS_KEY, withSnapshot(this.snapshots(), record));
-    this.pushSnapshots();
-  }
-
-  private async restore(id: SnapshotId): Promise<void> {
-    const snap = this.snapshots().find((s) => s.id === id);
-    if (!snap) throw new Error('That snapshot is gone.');
-    await this.edit({ label: 'Restore of a snapshot' }, async () => {
-      await this.takeSnapshot('Before restoring a snapshot');
-      await this.customizations.restoreSnapshot(snap.settings);
-      if (snap.keybindings) await this.store.disk.restore(snap.keybindings.file, snap.keybindings.text);
-    });
-    await this.pushKeybindings();
-    this.toastWithUndo('Snapshot restored');
+  private pushBackups(): void {
+    const { snapshots, setups } = this.services.backups;
+    this.post({ type: 'snapshots', list: snapshotInfo(snapshots), sessionStart: this.sessionStart });
+    this.post({ type: 'setups', list: setupInfo(setups) });
   }
 
   private html(media: vscode.Uri, scripts: vscode.Uri): string {
