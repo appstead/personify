@@ -38,7 +38,7 @@ export const GO: Language = {
       title: 'Functions & names',
       items: [
         item('fn.decl', 'Function declarations', 'func Start(), func (s *Server) Serve()', ['entity.name.function'], ['function.definition', 'method.definition']),
-        item('fn.call', 'Function calls', 'fmt.Printf(), s.Start()', ['support.function'], ['function', 'method']),
+        item('fn.call', 'Function calls', 'fmt.Printf(), s.Start()', ['entity.name.function.support', 'support.function'], ['function', 'method']),
         item('fn.builtin', 'Built-in functions', 'len, make, append, close, panic', ['entity.name.function.support.builtin', 'support.function.builtin'], ['function.defaultLibrary']),
         item('id.var', 'Variables', 'ch := …, var ratio', ['variable.other', 'variable.other.assignment', 'variable.other.declaration'], ['variable']),
         item('id.const', 'Constants', 'const MaxRetries', ['variable.other.constant'], ['variable.readonly']),

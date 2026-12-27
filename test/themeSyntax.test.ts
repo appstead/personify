@@ -48,6 +48,17 @@ test('a .tmTheme or a file that is not there is reported, not guessed at', async
   assert.equal((await loadTheme('/t/missing.json', new Files({}))).problem, 'unreadable');
 });
 
+test('in Go a call, a built-in and a declaration each keep a color of their own without gopls', () => {
+  const go = LANGUAGES.find((l) => l.id === 'go');
+  const items = go?.groups.flatMap((g) => g.items) ?? [];
+  const rules = ['fn.builtin', 'fn.call', 'fn.decl'].map((id) => rule([...(items.find((i) => i.id === id)?.scopes ?? [])], id));
+  // What VS Code's Go grammar gives fmt.Printf, len and func main.
+  const color = (scope: string): string | null => styleFor(rules, ['source.go', scope]).fg;
+  assert.equal(color('entity.name.function.support.go'), 'fn.call');
+  assert.equal(color('entity.name.function.support.builtin.go'), 'fn.builtin');
+  assert.equal(color('entity.name.function.go'), 'fn.decl');
+});
+
 test("the user's own token colors count, shorthands too, but Personify's rules are left to the panel", () => {
   const raw = {
     comments: '#777777',

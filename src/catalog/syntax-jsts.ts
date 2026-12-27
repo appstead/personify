@@ -70,7 +70,7 @@ export const JSTS: Language = {
         item('type.enumMember', 'Enum members', 'Level.Debug', ['variable.other.enummember'], ['enumMember']),
         item('type.param', 'Generic type parameters', '<T, K extends keyof T>', ['meta.type.parameters entity.name.type'], ['typeParameter']),
         item('type.primitive', 'Primitive types', 'string, number, boolean, void, unknown', ['support.type.primitive', 'support.type.builtin']),
-        item('type.builtin', 'Built-in classes', 'Map, Promise, Error, Object, JSON', ['support.class.builtin', 'support.class', 'support.constant.json'], ['class.defaultLibrary', 'interface.defaultLibrary', 'variable.defaultLibrary']),
+        item('type.builtin', 'Built-in classes', 'Map, Promise, Error, JSON, console', ['support.class.builtin', 'support.class', 'support.constant.json'], ['class.defaultLibrary', 'interface.defaultLibrary', 'variable.defaultLibrary']),
         item('type.inherited', 'Extended / implemented', 'extends Base implements Loader', ['entity.other.inherited-class']),
         item('type.namespace', 'Namespaces & modules', 'namespace Api', ['entity.name.type.module'], ['namespace']),
       ],
@@ -79,7 +79,6 @@ export const JSTS: Language = {
       title: 'Node.js',
       items: [
         item('node.global', 'Node globals', 'process, require, module, exports, __dirname', ['support.variable.object.process', 'support.variable.object.node', 'support.type.object.module', 'support.function.node', 'support.variable.node'], [], SEMANTIC_HINT),
-        item('node.console', 'console', 'console.log, console.error', ['support.class.console', 'support.function.console'], [], SEMANTIC_HINT),
       ],
     },
     {
@@ -136,7 +135,7 @@ export const JSTS: Language = {
     '      ⟦kw.decl¦const⟧ ⟦id.const¦raw⟧ ⟦op.assign¦=⟧ ⟦kw.flow¦await⟧ ⟦fn.call¦readFile⟧⟦punc.brace¦(⟧⟦id.const¦file⟧⟦punc.sep¦,⟧ ⟦lit.string¦\'utf8\'⟧⟦punc.brace¦)⟧⟦punc.sep¦;⟧',
     '      ⟦kw.this¦this⟧⟦punc.accessor¦.⟧⟦id.prop¦cache⟧⟦punc.accessor¦.⟧⟦fn.call¦set⟧⟦punc.brace¦(⟧⟦id.param¦name⟧⟦punc.sep¦,⟧ ⟦punc.brace¦{⟧ ⟦op.spread¦...⟧⟦type.builtin¦JSON⟧⟦punc.accessor¦.⟧⟦fn.builtin¦parse⟧⟦punc.brace¦(⟧⟦id.const¦raw⟧⟦punc.brace¦)⟧⟦punc.sep¦,⟧ ⟦id.key¦loaded⟧⟦punc.sep¦:⟧ ⟦lit.bool¦true⟧ ⟦punc.brace¦})⟧⟦punc.sep¦;⟧',
     '    ⟦punc.brace¦}⟧ ⟦kw.trycatch¦catch⟧ ⟦punc.brace¦(⟧⟦id.var¦err⟧⟦punc.brace¦)⟧ ⟦punc.brace¦{⟧',
-    '      ⟦node.console¦console⟧⟦punc.accessor¦.⟧⟦node.console¦error⟧⟦punc.brace¦(⟧⟦lit.string¦\'failed⟧⟦lit.escape¦\\n⟧⟦lit.string¦\'⟧⟦punc.sep¦,⟧ ⟦id.var¦err⟧⟦punc.sep¦,⟧ ⟦node.global¦process⟧⟦punc.accessor¦.⟧⟦id.prop¦env⟧⟦punc.accessor¦.⟧⟦id.prop¦NODE_ENV⟧⟦punc.brace¦)⟧⟦punc.sep¦;⟧',
+    '      ⟦type.builtin¦console⟧⟦punc.accessor¦.⟧⟦fn.builtin¦error⟧⟦punc.brace¦(⟧⟦lit.string¦\'failed⟧⟦lit.escape¦\\n⟧⟦lit.string¦\'⟧⟦punc.sep¦,⟧ ⟦id.var¦err⟧⟦punc.sep¦,⟧ ⟦node.global¦process⟧⟦punc.accessor¦.⟧⟦id.prop¦env⟧⟦punc.accessor¦.⟧⟦id.prop¦NODE_ENV⟧⟦punc.brace¦)⟧⟦punc.sep¦;⟧',
     '      ⟦kw.trycatch¦throw⟧ ⟦kw.op¦new⟧ ⟦type.builtin¦Error⟧⟦punc.brace¦(⟧⟦lit.template¦`cannot load ⟧⟦lit.interp¦${⟧⟦id.param¦name⟧⟦lit.interp¦}⟧⟦lit.template¦`⟧⟦punc.brace¦)⟧⟦punc.sep¦;⟧',
     '    ⟦punc.brace¦}⟧',
     '    ⟦kw.flow¦return⟧ ⟦kw.this¦this⟧⟦punc.accessor¦.⟧⟦id.prop¦cache⟧⟦punc.accessor¦.⟧⟦fn.call¦get⟧⟦punc.brace¦(⟧⟦id.param¦name⟧⟦punc.brace¦)⟧ ⟦op.logic¦??⟧ ⟦lit.null¦undefined⟧⟦punc.sep¦;⟧',
