@@ -9,6 +9,9 @@ export const str = (value: unknown): string | null => (typeof value === 'string'
 /** The objects of a list; anything else is dropped. */
 export const records = (value: unknown): JsonObject[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
+/** The strings of a list; anything else is dropped. */
+export const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+
 /** A value the catalog's settings can hold; null for anything else. */
 export const settingValue = (value: unknown): SettingValue | null => (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : null);
 

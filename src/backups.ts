@@ -87,13 +87,17 @@ export class Backups implements vscode.Disposable {
     await this.save(SNAPSHOTS_KEY, this.snapshots.filter((s) => s.id !== id));
   }
 
-  restore(id: SnapshotId): Promise<void> {
+  /** Returns whether its workspace settings were left out, because they may be another project's. */
+  async restore(id: SnapshotId): Promise<boolean> {
     const snap = this.snapshots.find((s) => s.id === id);
     if (!snap) throw new Error('That snapshot is gone.');
-    return this.args.edits.run({ label: 'Restore of a snapshot' }, async () => {
+    const { workspace } = snap.settings;
+    const leftOut = Object.values(workspace).some((v) => v !== undefined) && !this.args.customizations.ownsWorkspace(snap.settings);
+    await this.args.edits.run({ label: 'Restore of a snapshot' }, async () => {
       await this.takeSnapshot('Before restoring a snapshot', { withTheme: snap.theme !== null, named: false });
-      await this.putBack({ ...snap, theme: snap.theme });
+      await this.putBack(snap);
     });
+    return leftOut;
   }
 
   /** `switches`: `themeSwitches` when the session started; the theme is the user's own business unless Personify changed it. */

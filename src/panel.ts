@@ -360,10 +360,11 @@ export class PersonifyPanel {
         return this.resetAll();
       case 'revertSession':
         return this.revertSession();
-      case 'restoreSnapshot':
-        await this.services.backups.restore(msg.id);
+      case 'restoreSnapshot': {
+        const leftOut = await this.services.backups.restore(msg.id);
         await this.pushKeybindings();
-        return this.toastWithUndo('Snapshot restored');
+        return this.toastWithUndo(leftOut ? 'Snapshot restored, except its workspace settings: they may be from another project' : 'Snapshot restored');
+      }
       case 'deleteSnapshot':
         return this.services.backups.deleteSnapshot(msg.id);
       case 'saveSnapshot':

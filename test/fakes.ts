@@ -6,7 +6,7 @@ import type { Scope } from '../src/core/types';
 export class FakeConfig implements Config {
   readonly values: Record<Scope, Map<string, unknown>> = { user: new Map(), workspace: new Map() };
   readonly defaults = new Map<string, unknown>();
-  workspaceOpen = true;
+  openProject: string | null = 'file:///project';
   writes = 0;
 
   read(key: string, scope: Scope): unknown {
@@ -23,8 +23,8 @@ export class FakeConfig implements Config {
     if (value === undefined) this.values[scope].delete(key);
     else this.values[scope].set(key, JSON.parse(JSON.stringify(value)));
   }
-  canWriteWorkspace(): boolean {
-    return this.workspaceOpen;
+  project(): string | null {
+    return this.openProject;
   }
 }
 

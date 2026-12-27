@@ -95,10 +95,36 @@ test('restoreSnapshot puts back both levels, and skips the workspace when none i
   const snap = c.snapshot();
   await c.setSettings(USER, { 'editor.fontSize': 20 });
   await config.write('editor.fontSize', 18, 'workspace');
-  config.workspaceOpen = false;
+  config.openProject = null;
   await c.restoreSnapshot(snap);
   assert.equal(config.read('editor.fontSize', 'user'), 13);
   assert.equal(config.read('editor.fontSize', 'workspace'), 18);
+});
+
+test('restoreSnapshot leaves the workspace of another project alone, whether the snapshot had a project or not', async () => {
+  for (const takenIn of ['file:///a', null]) {
+    const { config, c } = setup();
+    config.openProject = takenIn;
+    await config.write(COLORS, { 'titleBar.activeBackground': '#aa0000' }, 'workspace');
+    const snap = c.snapshot();
+    config.openProject = 'file:///b';
+    const own = { 'titleBar.activeBackground': '#0000bb', 'my.own': '#123456' };
+    await config.write(COLORS, own, 'workspace');
+    await config.write('editor.fontSize', 18, 'workspace');
+    await c.restoreSnapshot(snap);
+    assert.deepEqual(config.read(COLORS, 'workspace'), own);
+    assert.equal(config.read('editor.fontSize', 'workspace'), 18);
+  }
+});
+
+test('restoreSnapshot puts the workspace back in its own project, removing what was unset', async () => {
+  const { config, c } = setup();
+  await config.write('editor.fontSize', 13, 'workspace');
+  const snap = c.snapshot();
+  await config.write('editor.fontSize', 18, 'workspace');
+  await config.write('editor.lineHeight', 30, 'workspace');
+  await c.restoreSnapshot(snap);
+  assert.deepEqual([...config.values.workspace], [['editor.fontSize', 13]]);
 });
 
 test('only catalog keys are written, from the webview and from a profile', async () => {

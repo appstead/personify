@@ -1,5 +1,6 @@
 // Setups: a named look to switch to, made of the VS Code theme and what Personify adds to it in user settings.
-import { isRecord, str } from './json';
+import { isRecord, str, strings } from './json';
+import { MANAGED_KEYS } from './customizations';
 import { parseCustomization } from './profile';
 import type { Customization, Customizations } from './customizations';
 
@@ -12,6 +13,8 @@ export interface Look {
   readonly base: Customization;
   /** What applies to `theme` only. */
   readonly themed: Customization;
+  /** What the catalog had when it was saved: a key that is not here is left alone. */
+  readonly known: readonly string[];
 }
 
 export interface Setup extends Look {
@@ -33,14 +36,14 @@ export const MAX_SETUPS = 30;
 
 /** The look of the user settings while `theme` is active. */
 export function captureLook(customizations: Customizations, theme: string | null): Look {
-  return { theme, base: customizations.exportState({ scope: 'user', theme: null }), themed: customizations.exportState({ scope: 'user', theme }) };
+  return { theme, base: customizations.exportState({ scope: 'user', theme: null }), themed: customizations.exportState({ scope: 'user', theme }), known: MANAGED_KEYS };
 }
 
 /** Replaces the look of the user settings. The theme goes first, so its colors are not painted over the old one. */
 export async function applyLook(customizations: Customizations, look: Look, { withTheme }: { withTheme: boolean }): Promise<void> {
   if (withTheme && look.theme) await customizations.setTheme(look.theme);
-  await customizations.importState({ scope: 'user', theme: null }, look.base, { replace: true });
-  if (look.theme) await customizations.importState({ scope: 'user', theme: look.theme }, look.themed, { replace: true });
+  await customizations.importState({ scope: 'user', theme: null }, look.base, { replace: true, known: look.known });
+  if (look.theme) await customizations.importState({ scope: 'user', theme: look.theme }, look.themed, { replace: true, known: look.known });
 }
 
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
@@ -63,6 +66,7 @@ export function parseSetups(raw: unknown): Setup[] {
     const id = str(r.id);
     const name = str(r.name);
     if (!id || !name || typeof r.at !== 'number' || !Number.isFinite(r.at)) return [];
-    return [{ id: id as SetupId, name, at: r.at, theme: str(r.theme) || null, base: parseCustomization(r.base), themed: parseCustomization(r.themed) }];
+    const known = Array.isArray(r.known) ? strings(r.known) : MANAGED_KEYS;
+    return [{ id: id as SetupId, name, at: r.at, theme: str(r.theme) || null, base: parseCustomization(r.base), themed: parseCustomization(r.themed), known }];
   });
 }

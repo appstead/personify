@@ -5,6 +5,9 @@ import type { Scope } from './core/types';
 const target = (scope: Scope): vscode.ConfigurationTarget => (scope === 'workspace' ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
 const cfg = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfiguration();
 
+/** The workspace file or the first folder; null when nothing is open. */
+export const openProject = (): string | null => (vscode.workspace.workspaceFile ?? vscode.workspace.workspaceFolders?.[0]?.uri)?.toString() ?? null;
+
 /** VS Code's settings behind the `Config` that `Customizations` works with. */
 export const vscodeConfig: Config = {
   read(key, scope) {
@@ -16,5 +19,5 @@ export const vscodeConfig: Config = {
   async write(key, value, scope) {
     await cfg().update(key, value, target(scope));
   },
-  canWriteWorkspace: () => vscode.workspace.workspaceFolders !== undefined,
+  project: openProject,
 };

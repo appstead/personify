@@ -5,6 +5,7 @@ import * as path from 'path';
 import { addMissing, applyEdit, buildRows, humanize, parseDefaultKeybindings, toBinding } from './core/keybindings';
 import { errorMessage, isRecord, str } from './core/json';
 import { KeybindingsFile } from './core/keybindingsFile';
+import { openProject } from './settings';
 import type { Binding } from './core/keybindings';
 import type { JsonObject } from './core/json';
 import type { FileSystem } from './core/keybindingsFile';
@@ -186,8 +187,7 @@ export class KeybindingStore {
 
     const all = new Set([...known.ids, ...defaults.unbound]);
     const commands = [...all].sort().map((id) => ({ id, title: this.title(id) }));
-    const workspace = (vscode.workspace.workspaceFile ?? vscode.workspace.workspaceFolders?.[0]?.uri)?.toString() ?? null;
-    const profiles = profileChoice(await this.vscodeProfiles(), { file: this.file, workspace });
+    const profiles = profileChoice(await this.vscodeProfiles(), { file: this.file, workspace: openProject() });
     return { rows, commands, file: this.file, error, defaultsFromVscode: defaults.fromVscode, profiles };
   }
 }

@@ -33,7 +33,8 @@ export interface Config {
   defaultValue(key: string): unknown;
   /** undefined removes the setting from that level. */
   write(key: string, value: unknown, scope: Scope): Promise<void>;
-  canWriteWorkspace(): boolean;
+  /** Tells the open project (a folder or a workspace file) from the others; null when none is open. */
+  project(): string | null;
 }
 
 /** What a profile file carries besides keybindings. Only what the catalog knows is used: its colors, settings and semantic selectors, and rules named `personify:…`. */
@@ -46,7 +47,22 @@ export interface Customization {
 }
 
 /** Raw values of every key Personify touches, at both levels, so a session can be reverted. */
-export type Snapshot = Record<Scope, Record<string, unknown>>;
+export interface Snapshot extends Readonly<Record<Scope, Readonly<Record<string, unknown>>>> {
+  /** The keys it covers: one without a value was unset. A key that is not here was not known then, and is left alone. */
+  readonly keys: readonly string[];
+  /** Whose the `workspace` values are; null when no project was open, or it is not known. */
+  readonly project: string | null;
+}
+
+/** Everything a customization can hold besides the rules named `personify:…`. */
+export const MANAGED_KEYS: readonly string[] = [...catalog.COLOR_KEYS, ...catalog.SETTING_KEYS, ...catalog.SEMANTIC_SELECTORS];
+
+interface ImportOptions {
+  /** Clear first what the data does not have. Otherwise only add or overwrite. */
+  replace: boolean;
+  /** What `replace` may clear, when the data comes from a version that knew fewer keys. */
+  known?: readonly string[];
+}
 
 /** The entries of `record` whose key is in `keys`. */
 function only<T>(record: Readonly<Record<string, T>>, keys: ReadonlySet<string>): Record<string, T> {
@@ -366,15 +382,15 @@ export class Customizations implements JournaledSettings {
     };
   }
 
-  /** Replace: clear what Personify wrote first. Otherwise only add or overwrite what `data` has. */
-  importState(target: Target, data: Customization, { replace }: { replace: boolean }): Promise<void> {
+  importState(target: Target, data: Customization, { replace, known = MANAGED_KEYS }: ImportOptions): Promise<void> {
+    const clearable = new Set(replace ? known : []);
     return this.enqueue(async () => {
       await this.updateObject(COLORS, target, (blk) => {
-        if (replace) for (const key of catalog.COLOR_KEYS) delete blk[key];
+        for (const key of catalog.COLOR_KEYS) if (clearable.has(key)) delete blk[key];
         Object.assign(blk, only(data.colors, COLOR_KEYS));
       });
       const settings: Record<string, SettingValue | undefined> = only(data.settings, SETTING_KEYS);
-      if (replace) for (const key of catalog.SETTING_KEYS) if (!(key in settings)) settings[key] = undefined;
+      for (const key of catalog.SETTING_KEYS) if (clearable.has(key) && !(key in settings)) settings[key] = undefined;
       for (const [key, value] of Object.entries(settings)) await this.writeIfChanged(key, value, target.scope);
 
       const incoming = data.textMateRules.filter((r) => nameOf(r)?.startsWith(RULE_PREFIX));
@@ -389,7 +405,7 @@ export class Customizations implements JournaledSettings {
       });
       await this.updateObject(SEMANTIC, target, (blk) => {
         const rules = isRecord(blk.rules) ? blk.rules : {};
-        if (replace) for (const sel of catalog.SEMANTIC_SELECTORS) delete rules[sel];
+        for (const sel of catalog.SEMANTIC_SELECTORS) if (clearable.has(sel)) delete rules[sel];
         Object.assign(rules, only(data.semanticRules, catalog.SEMANTIC_SELECTORS));
         setSemanticRules(blk, rules);
       });
@@ -405,18 +421,23 @@ export class Customizations implements JournaledSettings {
   }
 
   snapshot(): Snapshot {
-    const snap: Snapshot = { user: {}, workspace: {} };
-    for (const scope of SCOPES) for (const key of Customizations.snapshotKeys()) snap[scope][key] = this.readAt(key, scope);
-    return snap;
+    const keys = Customizations.snapshotKeys();
+    const level = (scope: Scope): Record<string, unknown> => Object.fromEntries(keys.map((key) => [key, this.readAt(key, scope)]));
+    return { user: level('user'), workspace: level('workspace'), keys, project: this.config.project() };
   }
 
+  /** Whether the workspace values of `snap` belong to the open project. */
+  ownsWorkspace(snap: Snapshot): boolean {
+    return snap.project !== null && snap.project === this.config.project();
+  }
+
+  /** The workspace level is put back only in the project it was taken in: another one has settings of its own. */
   restoreSnapshot(snap: Snapshot): Promise<void> {
     return this.enqueue(async () => {
-      for (const scope of SCOPES) {
-        if (scope === 'workspace' && !this.config.canWriteWorkspace()) continue;
-        for (const key of Customizations.snapshotKeys()) {
-          await this.writeIfChanged(key, snap[scope][key], scope);
-        }
+      const known = new Set(snap.keys);
+      const scopes = this.ownsWorkspace(snap) ? SCOPES : (['user'] as const);
+      for (const scope of scopes) {
+        for (const key of Customizations.snapshotKeys()) if (known.has(key)) await this.writeIfChanged(key, snap[scope][key], scope);
       }
     });
   }

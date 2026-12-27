@@ -1,5 +1,6 @@
 // Snapshots of everything Personify can change: taken before each big step, so it can be undone, and by the user, with a name.
-import { isRecord, str } from './json';
+import { COLORS, SEMANTIC, SEMANTIC_ENABLED, TOKENS } from './customizations';
+import { isRecord, str, strings } from './json';
 import type { Snapshot } from './customizations';
 import type { Scope } from './types';
 
@@ -36,6 +37,39 @@ export interface SnapshotInfo {
 export const MAX_SNAPSHOTS = 10;
 export const MAX_NAMED = 20;
 
+/** What Personify 0.2.0 covered: its snapshots do not say it themselves. */
+const FIRST_KEYS: readonly string[] = [
+  COLORS,
+  TOKENS,
+  SEMANTIC,
+  SEMANTIC_ENABLED,
+  'workbench.tree.indent',
+  'workbench.tree.renderIndentGuides',
+  'explorer.compactFolders',
+  'workbench.sideBar.location',
+  'window.zoomLevel',
+  'editor.fontFamily',
+  'editor.fontSize',
+  'editor.fontWeight',
+  'editor.lineHeight',
+  'editor.letterSpacing',
+  'editor.fontLigatures',
+  'editor.cursorStyle',
+  'editor.cursorBlinking',
+  'editor.renderLineHighlight',
+  'editor.minimap.enabled',
+  'editor.bracketPairColorization.enabled',
+  'terminal.integrated.fontFamily',
+  'terminal.integrated.fontSize',
+  'terminal.integrated.fontWeight',
+  'terminal.integrated.fontWeightBold',
+  'terminal.integrated.lineHeight',
+  'terminal.integrated.letterSpacing',
+  'terminal.integrated.cursorStyle',
+  'terminal.integrated.cursorBlinking',
+  'terminal.integrated.minimumContrastRatio',
+];
+
 /** The list with `record` added, newest first; the oldest fall off past `max`, but never the user's own. */
 export function withSnapshot(list: readonly SnapshotRecord[], record: SnapshotRecord, max = MAX_SNAPSHOTS): SnapshotRecord[] {
   let automatic = 0;
@@ -70,7 +104,10 @@ export function parseSnapshots(raw: unknown): SnapshotRecord[] {
       const values = settings[scope];
       return isRecord(values) ? { ...values } : {};
     };
+    const user = level('user');
+    const workspace = level('workspace');
+    const keys = Array.isArray(settings.keys) ? strings(settings.keys) : [...new Set([...FIRST_KEYS, ...Object.keys(user), ...Object.keys(workspace)])];
     const theme = isRecord(r.theme) ? { value: str(r.theme.value) || null } : null;
-    return [{ id: id as SnapshotId, at: r.at, reason, named: r.named === true, theme, settings: { user: level('user'), workspace: level('workspace') }, keybindings: savedKeybindings(r.keybindings) }];
+    return [{ id: id as SnapshotId, at: r.at, reason, named: r.named === true, theme, settings: { user, workspace, keys, project: str(settings.project) }, keybindings: savedKeybindings(r.keybindings) }];
   });
 }
