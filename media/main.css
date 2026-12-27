@@ -135,7 +135,19 @@ button { font: inherit; color: inherit; }
 .crumbs b { color: var(--p-fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .crumb-sep { color: var(--p-faint); }
 .override { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 4px; font-size: 11.5px; color: var(--p-warn-text); }
-.undo-btn { margin-left: auto; white-space: nowrap; }
+.undo-btn { white-space: nowrap; }
+.find { position: relative; flex: 1; min-width: 140px; max-width: 340px; margin-left: auto; }
+.find .search { margin: 0; }
+.find-list {
+  position: absolute; top: calc(100% + 6px); right: 0; width: max(100%, 460px); max-height: 420px; overflow: auto; z-index: 30; padding: 4px;
+  background: var(--p-raised); border: 1px solid var(--p-border); border-radius: 10px; box-shadow: 0 8px 24px var(--p-shadow);
+}
+.find-hit { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; padding: 6px 10px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+.find-hit b { font-weight: 600; }
+.find-hit span { color: var(--p-muted); font-size: 11.5px; }
+.find-hit code { grid-column: 1 / -1; padding: 0; background: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--p-muted); font-family: var(--p-mono); font-size: 11px; }
+.find-hit.active { background: var(--p-hover); }
+.find-none { padding: 10px; color: var(--p-muted); font-size: 12.5px; }
 .scope-bar { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .scope-field { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 500; color: var(--p-muted); }
 .scope-field .seg button { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -597,6 +609,8 @@ body.vscode-high-contrast .chip.active, body.vscode-high-contrast-light .chip.ac
   .session { padding: 10px 0; display: grid; place-items: center; border: 0; background: transparent; }
   .scope-field > span { display: none; }
   .topbar { padding: 10px 20px; }
+  .find { position: static; }
+  .find-list { top: calc(100% - 4px); left: 20px; right: 20px; width: auto; }
   main { padding: 22px 20px 40px; }
   .syntax-layout, .appearance-layout { grid-template-columns: 1fr; }
   .preview-col { position: static; order: -1; max-height: none; }

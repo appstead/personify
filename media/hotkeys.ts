@@ -323,6 +323,17 @@ const kbOp = (edit: KeybindingEdit): void => send({ type: 'kb', edit });
 /** Called when the counts of the table change, so the rail can show them. */
 let onCounts = (): void => undefined;
 
+/** Lists the shortcuts of one command, or the command itself when it has none. */
+export function showCommand(command: string): void {
+  S.kbQuery = command;
+  S.kbFilter = kbView.bound.has(command) ? 'all' : 'unbound';
+  S.kbLimit = 200;
+  S.kbRecordSearch = false;
+  $('#kb-record-search').classList.remove('active');
+  $<HTMLInputElement>('#kb-search').value = command;
+  renderKbRows();
+}
+
 export function wireHotkeys(countsChanged: () => void): void {
   onCounts = countsChanged;
   renderHotkeysShell();

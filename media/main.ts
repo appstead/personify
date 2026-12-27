@@ -4,9 +4,11 @@ import { hasStyle } from '../src/core/style.js';
 import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorControl.js';
 import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
-import { computeKb, kbView, renderKbFile, renderKbRows, wireHotkeys } from './hotkeys.js';
+import { computeKb, kbView, renderKbFile, renderKbRows, showCommand, wireHotkeys } from './hotkeys.js';
 import { openImportDialog } from './importDialog.js';
 import { PREVIEWS, PV_PROPS, themeVar } from './previews.js';
+import { searchFieldHtml, wireSearch } from './search.js';
+import type { Place } from './search.js';
 import { S, TABS, cancelPending, flushPending, isMac, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
 
@@ -59,6 +61,7 @@ function renderShell(): void {
       <div class="main">
         <header class="topbar">
           <div class="crumbs" id="crumbs"></div>
+          ${searchFieldHtml()}
           <button class="btn secondary undo-btn" id="undo" disabled>↶ Undo</button>
           <div class="scope-bar">
             <div class="scope-field" title="Where settings are written">
@@ -112,6 +115,7 @@ function renderShell(): void {
   wireSyntax();
   wireHotkeys(updateCounts);
   wireProfiles();
+  wireSearch(openPlace);
   showTab(S.tab);
 }
 
@@ -161,6 +165,25 @@ function navigate(tab: Tab, sub?: string): void {
   }
   showTab(tab);
   window.scrollTo(0, 0);
+}
+
+/** Opens the page of a search result and points at it. */
+function openPlace(place: Place): void {
+  switch (place.tab) {
+    case 'appearance':
+      navigate('appearance', place.sub);
+      return showSettingRow(place.key);
+    case 'syntax':
+      navigate('syntax', place.sub);
+      return showTokenRow(place.itemId);
+    case 'hotkeys':
+      navigate('hotkeys');
+      return showCommand(place.command);
+    default: {
+      const unknownPlace: never = place;
+      return unknownPlace;
+    }
+  }
 }
 
 function showTab(tab: string | undefined): void {
@@ -512,6 +535,19 @@ function setSetting(key: string, value: SettingValue | null, ms?: number): void 
   queueSend(`s:${key}`, () => send({ type: 'setSettings', changes: { [key]: value } }), ms);
 }
 
+/** Scrolls the open area to a setting's row and flashes it. */
+function showSettingRow(key: string): void {
+  const row = $opt(`#tab-appearance .row[data-key="${key}"]`);
+  if (!row) return;
+  if (row.classList.contains('hidden')) {
+    S.filters.appearance = '';
+    $<HTMLInputElement>('#tab-appearance [data-filter]').value = '';
+    applyFilter('appearance');
+  }
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  flash(row);
+}
+
 /** The option a list shows as text: `true` and `"true"` are different values in settings.json. */
 function enumValue(key: string, text: string): SettingValue | null {
   const item = S.catalog.areas.flatMap((a) => a.groups.flatMap((g) => g.items)).find((i) => i.kind === 'setting' && i.key === key);
@@ -576,15 +612,7 @@ function wireAppearance(): void {
     const shown = t.closest<HTMLElement>('.pv [data-pv], .change[data-key]');
     if (shown) {
       const key = shown.dataset.key ?? (shown.dataset.pv ?? '').split(/\s+/).find((p) => p.includes(':'))?.split(':')[1];
-      const row = key ? $opt(`#tab-appearance .row[data-key="${key}"]`) : null;
-      if (!row) return;
-      if (row.classList.contains('hidden')) {
-        S.filters.appearance = '';
-        $<HTMLInputElement>('#tab-appearance [data-filter]').value = '';
-        applyFilter('appearance');
-      }
-      row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      flash(row);
+      if (key) showSettingRow(key);
       return;
     }
     const segBtn = t.closest<HTMLElement>('.seg button');
