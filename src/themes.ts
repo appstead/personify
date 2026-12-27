@@ -4,7 +4,7 @@ import { themeSource } from './core/activeTheme';
 import { isRecord, records, str } from './core/json';
 import { loadTheme } from './core/themeSyntax';
 import type { ThemeKind, ThemeSource } from './core/activeTheme';
-import type { LoadedTheme, ThemeFiles } from './core/themeSyntax';
+import type { LoadedTheme, ThemeFile, ThemeFiles } from './core/themeSyntax';
 
 const NOT_FOUND: LoadedTheme = { tokens: { rules: [], semantic: {}, semanticHighlighting: false }, colors: {}, problem: 'notFound' };
 
@@ -36,11 +36,10 @@ export const followsSystem = (): string | null => source().follows;
 /** The name of the active color theme, as `[…]` blocks spell it; empty when it is not known. */
 export const activeTheme = (): string => str(setting(source().key)) ?? '';
 
-export interface InstalledTheme {
+export interface InstalledTheme extends ThemeFile {
   /** Its id, or its label when it has none: the name settings use. */
   readonly name: string;
   readonly label: string;
-  readonly file: string;
   readonly kind: ThemeKind | null;
 }
 
@@ -54,7 +53,7 @@ export function installedThemes(): InstalledTheme[] {
       const file = str(t.path);
       const label = str(t.label);
       const name = str(t.id) ?? label;
-      if (file && name) found.push({ name, label: label ?? name, file: path.join(ext.extensionPath, file), kind: UI_THEMES.get(str(t.uiTheme)) ?? null });
+      if (file && name) found.push({ name, label: label ?? name, file: path.join(ext.extensionPath, file), root: ext.extensionPath, kind: UI_THEMES.get(str(t.uiTheme)) ?? null });
     }
   }
   return found;
@@ -68,8 +67,8 @@ export class ThemeReader implements vscode.Disposable {
   read(theme: string): Promise<LoadedTheme> {
     let found = this.cache.get(theme);
     if (!found) {
-      const file = installedThemes().find((t) => t.name === theme)?.file;
-      found = file ? loadTheme(file, files) : Promise.resolve(NOT_FOUND);
+      const installed = installedThemes().find((t) => t.name === theme);
+      found = installed ? loadTheme(installed, files) : Promise.resolve(NOT_FOUND);
       this.cache.set(theme, found);
     }
     return found;

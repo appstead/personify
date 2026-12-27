@@ -36,7 +36,7 @@ test('a theme is read with what it includes (the including theme wins), comments
     '/t/dark.json': '{ "include": "./base.json", // base first\n "tokenColors": [{ "scope": "string, comment", "settings": { "foreground": "#aa0000" } },], "semanticHighlighting": true, "semanticTokenColors": { "variable.readonly": { "foreground": "#00aa00", "bold": true } } }',
     '/t/base.json': '{ "tokenColors": [{ "scope": "string", "settings": { "foreground": "#0000aa" } }, { "settings": { "foreground": "#ffffff" } }] }',
   });
-  const { tokens, problem } = await loadTheme('/t/dark.json', files);
+  const { tokens, problem } = await loadTheme({ file: '/t/dark.json', root: '/t' }, files);
   assert.equal(problem, null);
   assert.deepEqual(styleFor(tokens.rules, ['source.ts', 'string.quoted']), { fg: '#aa0000', fontStyle: null });
   assert.equal(tokens.semanticHighlighting, true);
@@ -44,8 +44,28 @@ test('a theme is read with what it includes (the including theme wins), comments
 });
 
 test('a .tmTheme or a file that is not there is reported, not guessed at', async () => {
-  assert.equal((await loadTheme('/t/old.json', new Files({ '/t/old.json': '{ "tokenColors": "./old.tmTheme" }' }))).problem, 'tmTheme');
-  assert.equal((await loadTheme('/t/missing.json', new Files({}))).problem, 'unreadable');
+  assert.equal((await loadTheme({ file: '/t/old.json', root: '/t' }, new Files({ '/t/old.json': '{ "tokenColors": "./old.tmTheme" }' }))).problem, 'tmTheme');
+  assert.equal((await loadTheme({ file: '/t/missing.json', root: '/t' }, new Files({}))).problem, 'unreadable');
+});
+
+test('nothing outside the folder of the extension is read, whichever way a theme points there', async () => {
+  const outside = '{ "tokenColors": [{ "scope": "string", "settings": { "foreground": "#aa0000" } }] }';
+  const files = new Files({
+    '/ext/themes/include.json': '{ "include": "../../secret.json" }',
+    '/ext/themes/tokens.json': '{ "tokenColors": "../../ext-other/theme.json" }',
+    '/ext/themes/fine.json': '{ "include": "../base.json" }',
+    '/ext/base.json': outside,
+    '/secret.json': outside,
+    '/ext-other/theme.json': outside,
+  });
+  const load = async (file: string): Promise<[number, string | null]> => {
+    const { tokens, problem } = await loadTheme({ file, root: '/ext' }, files);
+    return [tokens.rules.length, problem];
+  };
+  assert.deepEqual(await load('/ext/themes/include.json'), [0, 'unreadable']);
+  assert.deepEqual(await load('/ext/themes/tokens.json'), [0, 'unreadable']);
+  assert.deepEqual(await load('/secret.json'), [0, 'unreadable']);
+  assert.deepEqual(await load('/ext/themes/fine.json'), [1, null]);
 });
 
 test('in Go a call, a built-in and a declaration each keep a color of their own without gopls', () => {

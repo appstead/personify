@@ -31,11 +31,21 @@ export interface LoadedTheme {
   readonly problem: ThemeProblem;
 }
 
+export interface ThemeFile {
+  readonly file: string;
+  /** The folder of the extension it belongs to: nothing outside it is read. */
+  readonly root: string;
+}
+
 /** Reads theme files; the host passes VS Code's file system, tests a map. */
 export interface ThemeFiles {
   read(file: string): Promise<string>;
 }
 
+function isInside(root: string, file: string): boolean {
+  const way = path.relative(root, file);
+  return way !== '..' && !way.startsWith(`..${path.sep}`) && !path.isAbsolute(way);
+}
 
 const scopeList = (v: unknown): string[] =>
   (typeof v === 'string' ? v.split(',') : Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : []).map((s) => s.trim()).filter(Boolean);
@@ -62,7 +72,7 @@ function semanticStyle(raw: unknown): TokenStyle | null {
  * A theme file with what it includes (included rules come first, so the including theme wins).
  * `tokenColors` may name a .tmTheme file, which is not read: the result then says so.
  */
-export async function loadTheme(file: string, files: ThemeFiles): Promise<LoadedTheme> {
+export async function loadTheme({ file, root }: ThemeFile, files: ThemeFiles): Promise<LoadedTheme> {
   const rules: ThemeRule[] = [];
   const semantic: Record<string, TokenStyle> = {};
   const colors: Record<string, string> = {};
@@ -70,6 +80,10 @@ export async function loadTheme(file: string, files: ThemeFiles): Promise<Loaded
   let problem: ThemeProblem = null;
   const visit = async (f: string, depth: number): Promise<void> => {
     if (depth > 5) return;
+    if (!isInside(root, f)) {
+      problem = 'unreadable';
+      return;
+    }
     if (f.toLowerCase().endsWith('.tmtheme')) {
       problem = 'tmTheme';
       return;
