@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import * as crypto from 'crypto';
 import { withNamed, withSnapshot, parseSnapshots } from './core/snapshots';
 import { applyLook, captureLook, parseSetups, withSetup } from './core/setups';
-import { activeTheme, followsSystemTheme, installedThemes } from './themes';
+import { activeTheme, followsSystem, installedThemes } from './themes';
 import type { Customizations, Snapshot } from './core/customizations';
 import type { Edits } from './core/edits';
 import type { Setup, SetupId } from './core/setups';
@@ -147,10 +147,11 @@ export class Backups implements vscode.Disposable {
       const ok = await vscode.window.showWarningMessage(`The theme “${theme}” of ${name} is not installed.`, { modal: true, detail: 'The rest of the setup can be applied to the theme you have now. Its colors for that theme wait until it is installed.' }, without);
       return ok ? false : null;
     }
-    if (followsSystemTheme()) {
+    const follows = followsSystem();
+    if (follows) {
       const ok = await vscode.window.showWarningMessage(
-        `VS Code follows the system's light or dark mode, so it will not switch to “${theme}”.`,
-        { modal: true, detail: 'Turn off the setting window.autoDetectColorScheme to switch themes with a setup.' },
+        `VS Code takes its theme from the system, so it will not switch to “${theme}”.`,
+        { modal: true, detail: `Turn off the setting ${follows} to switch themes with a setup.` },
         without
       );
       return ok ? false : null;

@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { themeSource } from './core/activeTheme';
 import { isRecord, records, str } from './core/json';
 import { loadTheme } from './core/themeSyntax';
+import type { ThemeKind, ThemeSource } from './core/activeTheme';
 import type { LoadedTheme, ThemeFiles } from './core/themeSyntax';
 
 const NOT_FOUND: LoadedTheme = { tokens: { rules: [], semantic: {}, semanticHighlighting: false }, colors: {}, problem: 'notFound' };
@@ -12,24 +14,34 @@ const files: ThemeFiles = {
 
 const setting = (key: string): unknown => vscode.workspace.getConfiguration().get<unknown>(key);
 
-/** VS Code picks the light or the dark theme by the system, and `workbench.colorTheme` does nothing. */
-export const followsSystemTheme = (): boolean => setting('window.autoDetectColorScheme') === true;
+const KINDS: Readonly<Record<vscode.ColorThemeKind, ThemeKind>> = {
+  [vscode.ColorThemeKind.Light]: 'light',
+  [vscode.ColorThemeKind.Dark]: 'dark',
+  [vscode.ColorThemeKind.HighContrast]: 'hcDark',
+  [vscode.ColorThemeKind.HighContrastLight]: 'hcLight',
+};
+/** As `contributes.themes` spells them in `uiTheme`. */
+const UI_THEMES: ReadonlyMap<string | null, ThemeKind> = new Map([
+  ['vs', 'light'],
+  ['vs-dark', 'dark'],
+  ['hc-black', 'hcDark'],
+  ['hc-light', 'hcLight'],
+]);
 
-/** What the name of the active theme depends on, besides the system. */
-export const THEME_NAME_KEYS: readonly string[] = ['workbench.colorTheme', 'window.autoDetectColorScheme', 'workbench.preferredDarkColorTheme', 'workbench.preferredLightColorTheme'];
+const source = (): ThemeSource => themeSource({ kind: KINDS[vscode.window.activeColorTheme.kind], setting, kindOf: (name) => installedThemes().find((t) => t.name === name)?.kind ?? null });
+
+/** The setting that lets the system choose the theme, so that `workbench.colorTheme` does nothing; null when the user chooses. */
+export const followsSystem = (): string | null => source().follows;
 
 /** The name of the active color theme, as `[…]` blocks spell it; empty when it is not known. */
-export function activeTheme(): string {
-  const { kind } = vscode.window.activeColorTheme;
-  const preferred = kind === vscode.ColorThemeKind.Dark ? 'workbench.preferredDarkColorTheme' : kind === vscode.ColorThemeKind.Light ? 'workbench.preferredLightColorTheme' : null;
-  return str(setting(followsSystemTheme() && preferred ? preferred : 'workbench.colorTheme')) ?? '';
-}
+export const activeTheme = (): string => str(setting(source().key)) ?? '';
 
 export interface InstalledTheme {
   /** Its id, or its label when it has none: the name settings use. */
   readonly name: string;
   readonly label: string;
   readonly file: string;
+  readonly kind: ThemeKind | null;
 }
 
 export function installedThemes(): InstalledTheme[] {
@@ -42,7 +54,7 @@ export function installedThemes(): InstalledTheme[] {
       const file = str(t.path);
       const label = str(t.label);
       const name = str(t.id) ?? label;
-      if (file && name) found.push({ name, label: label ?? name, file: path.join(ext.extensionPath, file) });
+      if (file && name) found.push({ name, label: label ?? name, file: path.join(ext.extensionPath, file), kind: UI_THEMES.get(str(t.uiTheme)) ?? null });
     }
   }
   return found;

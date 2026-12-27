@@ -38,7 +38,7 @@ Everything is written to the regular VS Code JSON files, nothing hidden:
 - Go token scopes follow VS Code's built-in Go grammar. Semantic colors for Go need `"gopls": { "ui.semanticTokens": true }`.
 - Python scopes follow the built-in grammar too; semantic colors need an extension that provides them, such as Pylance.
 - With a non-default VS Code profile, choose it on the Hotkeys page, or set `personify.keybindingsPath` to its `keybindings.json`.
-- A setup cannot switch the theme while `window.autoDetectColorScheme` is on; Personify says so and offers to apply the rest.
+- A setup cannot switch the theme while VS Code takes it from the system (`window.autoDetectColorScheme`, or high contrast with `window.autoDetectHighContrast`); Personify says so and offers to apply the rest.
 - VS Code does not tell extensions the TextMate scopes of a token, so the scope inspector is VS Code's own window, and Custom scopes cannot count matches in your files.
 - Code in the previews is colored like the editor: your theme's token colors (read from the installed theme file), your own `editor.tokenColorCustomizations`, then Personify's. Two approximations: semantic colors are applied by token kind, not by analysing code, and themes that still ship a `.tmTheme` file are not read (their tokens are dimmed instead).
 
