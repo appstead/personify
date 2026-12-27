@@ -278,6 +278,9 @@ export class PersonifyPanel {
         return;
       case 'kbRefresh':
         return this.pushKeybindings(true);
+      case 'useProfile':
+        // The change of personify.keybindingsPath reloads the list.
+        return this.store.useProfile(msg.id);
       case 'openKeybindingsJson':
         await vscode.window.showTextDocument(vscode.Uri.file(this.store.file), { viewColumn: vscode.ViewColumn.Beside });
         return;

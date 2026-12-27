@@ -4,7 +4,7 @@ import { hasStyle } from '../src/core/style.js';
 import { HEX_RE, colorControl, handleColorEvent, setColorCtl } from './colorControl.js';
 import { openDialog } from './dialog.js';
 import { $, $$, $opt, esc, flash, targetOf, toast } from './dom.js';
-import { computeKb, kbView, renderKbRows, wireHotkeys } from './hotkeys.js';
+import { computeKb, kbView, renderKbFile, renderKbRows, wireHotkeys } from './hotkeys.js';
 import { S, TABS, cancelPending, flushPending, isMac, persist, queueSend, send, toTab } from './state.js';
 import type { FilterTab } from './state.js';
 
@@ -1508,9 +1508,7 @@ window.addEventListener('message', (event: MessageEvent<HostMessage>) => {
     }
     case 'keybindings':
       S.kb = msg;
-      $('#kb-file').innerHTML = `Saved to <code>${esc(msg.file)}</code>${msg.defaultsFromVscode ? '' : ' · <span class="warn-text">built-in defaults unavailable, showing extension shortcuts only</span>'}`;
-      $('#kb-error').classList.toggle('hidden', !msg.error);
-      $('#kb-error').textContent = msg.error ?? '';
+      renderKbFile(msg);
       computeKb(msg);
       renderKbRows();
       return;

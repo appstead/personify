@@ -98,6 +98,15 @@ export interface CommandInfo {
   readonly title: string;
 }
 
+/** VS Code's profiles as a choice of the keybindings.json to edit; null when there is only one to edit. */
+export interface ProfileChoice {
+  readonly options: readonly { readonly id: string; readonly name: string }[];
+  /** The one being edited; null for a file that belongs to none. */
+  readonly current: string | null;
+  /** The profile this window seems to use, when its file is not the one being edited. */
+  readonly suggested: string | null;
+}
+
 export interface KeybindingsState {
   readonly rows: KeybindingRow[];
   readonly commands: CommandInfo[];
@@ -106,6 +115,8 @@ export interface KeybindingsState {
   readonly error: string | null;
   /** False when VS Code's own defaults were unavailable and only extension shortcuts are listed. */
   readonly defaultsFromVscode: boolean;
+  /** VS Code profiles with a keybindings.json of their own; null when there are none. */
+  readonly profiles: ProfileChoice | null;
 }
 
 /** A change to keybindings.json. Edits by index re-check the command there, in case the file changed meanwhile. */

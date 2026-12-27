@@ -66,6 +66,8 @@ export type ClientMessage =
   | { type: 'undo'; id: number | null }
   | { type: 'kb'; edit: KeybindingEdit }
   | { type: 'kbRefresh' }
+  /** Edit the keybindings.json of this VS Code profile from now on. */
+  | { type: 'useProfile'; id: string }
   | { type: 'openKeybindingsJson' }
   | { type: 'openSettingsJson' }
   | { type: 'openSample'; langId: string }
@@ -178,6 +180,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'kb': {
       const edit = keybindingEdit(raw.edit);
       return edit && { type: 'kb', edit };
+    }
+    case 'useProfile': {
+      const id = str(raw.id);
+      return id === null ? null : { type: 'useProfile', id };
     }
     case 'openSample':
     case 'inspectScope': {

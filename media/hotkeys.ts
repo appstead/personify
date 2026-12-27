@@ -224,7 +224,9 @@ function renderHotkeysShell(): void {
   $('#tab-hotkeys').innerHTML = `
     <div class="content wide">
       <div class="content-head">
-        <div><h2>Keyboard shortcuts</h2><p id="kb-file" class="muted"></p></div>
+        <div><h2>Keyboard shortcuts</h2><p id="kb-file" class="muted"></p>
+          <label class="kb-profile hidden" id="kb-profile"><span class="muted">VS Code profile</span><select class="select"></select></label>
+        </div>
         <div class="actions">
           <button class="btn secondary" data-kbtool="json">Open keybindings.json</button>
           <button class="btn secondary" data-kbtool="refresh" title="Reload the list (e.g. after installing an extension)">Reload</button>
@@ -232,6 +234,7 @@ function renderHotkeysShell(): void {
         </div>
       </div>
       <div id="kb-error" class="banner error hidden"></div>
+      <div id="kb-wrong-profile" class="banner warn conflicts-banner hidden"></div>
       <div class="kb-toolbar">
         <div class="search-wrap">
           <input type="search" id="kb-search" class="search" placeholder="Search command, key (cmd+p) or when…" value="${esc(S.kbQuery)}">
@@ -246,6 +249,24 @@ function renderHotkeysShell(): void {
       </div>
       <div class="kb-foot"><span class="muted small" id="kb-shown"></span><div class="kb-more"></div><span class="muted small">Click a shortcut to change it.</span></div>
     </div>`;
+}
+
+/** Which keybindings.json is edited, and a warning when this window reads another one. */
+export function renderKbFile(kb: KeybindingsState): void {
+  $('#kb-file').innerHTML = `Saved to <code>${esc(kb.file)}</code>${kb.defaultsFromVscode ? '' : ' · <span class="warn-text">built-in defaults unavailable, showing extension shortcuts only</span>'}`;
+  $('#kb-error').classList.toggle('hidden', !kb.error);
+  $('#kb-error').textContent = kb.error ?? '';
+  const { profiles } = kb;
+  $('#kb-profile').classList.toggle('hidden', !profiles);
+  const wrong = $('#kb-wrong-profile');
+  const suggested = profiles?.options.find((o) => o.id === profiles.suggested);
+  wrong.classList.toggle('hidden', !suggested);
+  if (!profiles) return;
+  const other = profiles.current === null ? '<option value="" selected>Another file</option>' : '';
+  $('#kb-profile select').innerHTML = other + profiles.options.map((o) => `<option value="${esc(o.id)}" ${o.id === profiles.current ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
+  if (suggested) {
+    wrong.innerHTML = `<span>⚠ <b>This window uses the VS Code profile “${esc(suggested.name)}”.</b> <span class="muted">Shortcuts saved to the file above do not work here.</span></span><button class="link-btn" data-use-profile="${esc(suggested.id)}">Edit “${esc(suggested.name)}” instead →</button>`;
+  }
 }
 
 export function renderKbRows(): void {
@@ -303,6 +324,10 @@ export function wireHotkeys(countsChanged: () => void): void {
     S.kbLimit = 200;
     debounce('kb-search', renderKbRows, 120);
   });
+  root.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t instanceof HTMLSelectElement && t.closest('#kb-profile') && t.value) send({ type: 'useProfile', id: t.value });
+  });
   root.addEventListener('keydown', (e) => {
     const t = e.target;
     const edit = S.kbEdit;
@@ -341,6 +366,8 @@ export function wireHotkeys(countsChanged: () => void): void {
       input.focus();
       return;
     }
+    const useProfile = t.closest<HTMLElement>('[data-use-profile]')?.dataset.useProfile;
+    if (useProfile) return send({ type: 'useProfile', id: useProfile });
     const editBtn = t.closest<HTMLElement>('[data-kb-edit]');
     if (editBtn) return editBtn.dataset.kbEdit === 'save' ? saveEdit() : endEdit();
     const chip = t.closest<HTMLElement>('[data-filter-kb]');

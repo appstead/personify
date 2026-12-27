@@ -390,6 +390,7 @@ details.card > summary span { flex: 1; }
 
 /* ---------- hotkeys ---------- */
 .kb-toolbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.kb-profile { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
 .search-wrap { position: relative; display: flex; flex: 1; min-width: 320px; max-width: 560px; }
 .search-wrap .search { margin: 0; padding-right: 130px; }
 .kb-table { border: 1px solid var(--p-border); border-radius: var(--p-radius); overflow: hidden; background: var(--p-surface); }

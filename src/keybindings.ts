@@ -8,6 +8,8 @@ import { KeybindingsFile } from './core/keybindingsFile';
 import type { Binding } from './core/keybindings';
 import type { JsonObject } from './core/json';
 import type { FileSystem } from './core/keybindingsFile';
+import { DEFAULT_PROFILE, parseVscodeProfiles, profileChoice } from './core/vscodeProfiles';
+import type { VscodeProfiles } from './core/vscodeProfiles';
 import type { KeybindingEdit, KeybindingsState } from './core/types';
 
 const DEFAULTS_URI = 'vscode://defaultsettings/keybindings.json';
@@ -59,8 +61,29 @@ export class KeybindingStore {
   get file(): string {
     const custom = str(vscode.workspace.getConfiguration('personify').get<unknown>('keybindingsPath'));
     if (custom) return custom.replace(/^~(?=$|[\\/])/, os.homedir());
-    // globalStorage is <user dir>/globalStorage/<extension id>; keybindings.json sits in <user dir>.
-    return path.join(this.globalStorage.fsPath, '..', '..', 'keybindings.json');
+    return path.join(this.userDir, 'keybindings.json');
+  }
+
+  // globalStorage is <user dir>/globalStorage/<extension id>, in the default profile's <user dir> whichever profile is active.
+  private get userDir(): string {
+    return path.join(this.globalStorage.fsPath, '..', '..');
+  }
+
+  private async vscodeProfiles(): Promise<VscodeProfiles> {
+    let raw: unknown = null;
+    try {
+      raw = JSON.parse(await fs.readFile(path.join(this.userDir, 'globalStorage', 'storage.json'), 'utf8'));
+    } catch {
+      // Not there or not JSON: then only the default profile is offered.
+    }
+    return parseVscodeProfiles(raw, this.userDir);
+  }
+
+  /** Edits the keybindings.json of a VS Code profile. The setting goes to the settings of the active profile, so each profile keeps its own. */
+  async useProfile(id: string): Promise<void> {
+    const profile = (await this.vscodeProfiles()).list.find((p) => p.id === id);
+    if (!profile) throw new Error('That VS Code profile is gone. Reload the list and choose again.');
+    await vscode.workspace.getConfiguration('personify').update('keybindingsPath', id === DEFAULT_PROFILE ? undefined : profile.file, vscode.ConfigurationTarget.Global);
   }
 
   apply(edit: KeybindingEdit): Promise<void> {
@@ -163,6 +186,8 @@ export class KeybindingStore {
 
     const all = new Set([...known.ids, ...defaults.unbound]);
     const commands = [...all].sort().map((id) => ({ id, title: this.title(id) }));
-    return { rows, commands, file: this.file, error, defaultsFromVscode: defaults.fromVscode };
+    const workspace = (vscode.workspace.workspaceFile ?? vscode.workspace.workspaceFolders?.[0]?.uri)?.toString() ?? null;
+    const profiles = profileChoice(await this.vscodeProfiles(), { file: this.file, workspace });
+    return { rows, commands, file: this.file, error, defaultsFromVscode: defaults.fromVscode, profiles };
   }
 }
