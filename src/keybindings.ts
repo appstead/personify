@@ -40,6 +40,8 @@ const nodeFs: FileSystem = {
   readFile: (file) => fs.readFile(file, 'utf8'),
   writeFile: (file, text) => fs.writeFile(file, text),
   rename: (from, to) => fs.rename(from, to),
+  remove: (file) => fs.rm(file, { force: true }),
+  copyMode: async (from, to) => fs.chmod(to, (await fs.stat(from)).mode),
   copyFile: (from, to) => fs.copyFile(from, to),
   mkdir: async (dir) => {
     await fs.mkdir(dir, { recursive: true });

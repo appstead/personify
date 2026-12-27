@@ -35,6 +35,9 @@ export class FakeFs implements FileSystem {
   readonly files = new Map<string, string>();
   readonly links = new Map<string, string>();
   readonly failRead = new Map<string, string>();
+  /** Permissions; a file that is not here has the default ones. */
+  readonly modes = new Map<string, number>();
+  failRename = false;
   readonly writes: string[] = [];
   /** Resolves each read only on the next tick, so two updates would interleave without the queue. */
   slow = false;
@@ -51,7 +54,20 @@ export class FakeFs implements FileSystem {
     this.writes.push(file);
     this.files.set(file, text);
   }
+  async remove(file: string): Promise<void> {
+    this.files.delete(file);
+    this.modes.delete(file);
+  }
+  async copyMode(from: string, to: string): Promise<void> {
+    const mode = this.modes.get(from);
+    if (mode !== undefined) this.modes.set(to, mode);
+  }
   async rename(from: string, to: string): Promise<void> {
+    if (this.failRename) throw fsError('EPERM');
+    const mode = this.modes.get(from);
+    if (mode === undefined) this.modes.delete(to);
+    else this.modes.set(to, mode);
+    this.modes.delete(from);
     const text = this.files.get(from);
     if (text === undefined) throw fsError('ENOENT');
     this.files.delete(from);

@@ -10,6 +10,10 @@ export interface FileSystem {
   readFile(file: string): Promise<string>;
   writeFile(file: string, text: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
+  /** No error when it is not there. */
+  remove(file: string): Promise<void>;
+  /** Gives `to` the permissions of `from`. */
+  copyMode(from: string, to: string): Promise<void>;
   copyFile(from: string, to: string): Promise<void>;
   /** Creates the folder and its parents; no error when it exists. */
   mkdir(dir: string): Promise<void>;
@@ -99,8 +103,10 @@ export class KeybindingsFile implements JournaledFile {
   // The first write to a file in a session saves a copy next to it. A symlinked file (dotfiles) is written through the link.
   private async write({ file, before, after }: FileChange): Promise<void> {
     let target = file;
+    let exists = false;
     try {
       target = await this.fs.realpath(file);
+      exists = true;
     } catch (e) {
       if (!isMissing(e)) throw e;
     }
@@ -114,8 +120,16 @@ export class KeybindingsFile implements JournaledFile {
       }
     }
     const tmp = `${target}.personify-tmp`;
-    await this.fs.writeFile(tmp, after);
-    await this.fs.rename(tmp, target);
+    try {
+      await this.fs.writeFile(tmp, after);
+      // The rename would otherwise give a private file the default permissions.
+      if (exists) await this.fs.copyMode(target, tmp);
+      await this.fs.rename(tmp, target);
+    } catch (e) {
+      // The first error is the one to report, not that of the cleanup.
+      await this.fs.remove(tmp).catch(() => undefined);
+      throw e;
+    }
     // Several writes of one edit are one change.
     this.journal = { file, before: this.journal?.file === file ? this.journal.before : before, after };
   }

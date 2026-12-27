@@ -48,6 +48,22 @@ test('writes go through a temp file, back up once, follow a symlink, and skip un
   assert.equal(fs.writes.length, 2);
 });
 
+test('a write keeps the permissions of the file', async () => {
+  const fs = new FakeFs();
+  fs.files.set(FILE, '[]');
+  fs.modes.set(FILE, 0o600);
+  await new KeybindingsFile(fs, () => FILE).update(add('one'));
+  assert.equal(fs.modes.get(FILE), 0o600);
+});
+
+test('a write that fails leaves the file as it was and nothing next to it but the backup', async () => {
+  const fs = new FakeFs();
+  fs.files.set(FILE, '[]');
+  fs.failRename = true;
+  await assert.rejects(new KeybindingsFile(fs, () => FILE).update(add('one')), /EPERM/);
+  assert.deepEqual([...fs.files], [[FILE, '[]'], [`${FILE}${BACKUP_SUFFIX}`, '[]']]);
+});
+
 test('restore writes the text back into the file it came from', async () => {
   const fs = new FakeFs();
   let location = FILE;
