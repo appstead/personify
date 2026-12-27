@@ -24,9 +24,11 @@ test('parseClientMessage drops unknown messages and values of the wrong type', (
   assert.equal(parseClientMessage({ type: 'openSample' }), null);
 });
 
-test('keybinding edits need a command, and an index where they edit in place', () => {
-  assert.deepEqual(parseClientMessage({ type: 'kb', edit: { op: 'remove', index: 2, command: 'x' } }), { type: 'kb', edit: { op: 'remove', index: 2, command: 'x' } });
-  assert.equal(parseClientMessage({ type: 'kb', edit: { op: 'remove', index: -1, command: 'x' } }), null);
+test('keybinding edits need a command, and the entry where they edit in place', () => {
+  const remove = { type: 'kb', edit: { op: 'remove', entry: { index: 2, id: 'i' }, command: 'x' } };
+  assert.deepEqual(parseClientMessage(remove), remove);
+  assert.equal(parseClientMessage({ type: 'kb', edit: { ...remove.edit, entry: { index: -1, id: 'i' } } }), null);
+  assert.equal(parseClientMessage({ type: 'kb', edit: { ...remove.edit, entry: { index: 2 } } }), null);
   assert.equal(parseClientMessage({ type: 'kb', edit: { op: 'update', command: 'x', key: 'a' } }), null);
   assert.equal(parseClientMessage({ type: 'kb', edit: { op: 'writeText', command: 'x' } }), null);
   assert.deepEqual(parseClientMessage({ type: 'kb', edit: { op: 'add', command: 'x', key: 'a', args: [1] } }), { type: 'kb', edit: { op: 'add', command: 'x', key: 'a', when: '', args: [1] } });

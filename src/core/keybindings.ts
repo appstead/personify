@@ -4,7 +4,7 @@ import * as jsonc from 'jsonc-parser';
 import { isRecord, str } from './json';
 import { normalizeKey } from './keys';
 import type { JsonObject } from './json';
-import type { KeybindingEdit, KeybindingRow } from './types';
+import type { EntryRef, KeybindingEdit, KeybindingRow } from './types';
 
 const FORMAT: jsonc.ModificationOptions = { formattingOptions: { insertSpaces: true, tabSize: 2, eol: '\n' } };
 const PARSE: jsonc.ParseOptions = { allowTrailingComma: true, disallowComments: false };
@@ -60,7 +60,7 @@ interface RowsArgs {
 }
 
 interface Removal {
-  readonly index: number;
+  readonly entry: EntryRef;
   readonly command: string;
   /** Normalized; null switches off every key of the command. */
   readonly key: string | null;
@@ -76,12 +76,12 @@ export function buildRows({ defaults, user, title }: RowsArgs): KeybindingRow[] 
   const removals: Removal[] = user.flatMap((entry, index) => {
     if (!isRecord(entry) || typeof entry.command !== 'string' || !entry.command.startsWith('-')) return [];
     const key = str(entry.key);
-    return [{ index, command: entry.command.slice(1), key: key ? normalizeKey(key) : null, when: str(entry.when) }];
+    return [{ entry: { index, id: entryId(entry) }, command: entry.command.slice(1), key: key ? normalizeKey(key) : null, when: str(entry.when) }];
   });
-  const removalOf = (command: string, key: string, when: string, after: number): number | null => {
+  const removalOf = (command: string, key: string, when: string, after: number): EntryRef | null => {
     if (!removals.length) return null;
     const nk = normalizeKey(key);
-    return removals.find((r) => r.index > after && r.command === command && (r.key === null || r.key === nk) && (r.when === null || r.when === when))?.index ?? null;
+    return removals.find((r) => r.entry.index > after && r.command === command && (r.key === null || r.key === nk) && (r.when === null || r.when === when))?.entry ?? null;
   };
 
   const rows: KeybindingRow[] = defaults.map((d, i) => ({
@@ -92,12 +92,12 @@ export function buildRows({ defaults, user, title }: RowsArgs): KeybindingRow[] 
     key: d.key,
     when: d.when,
     args: d.args,
-    removalIndex: removalOf(d.command, d.key, d.when, -1),
+    removal: removalOf(d.command, d.key, d.when, -1),
   }));
   user.forEach((u, index) => {
     if (!isRecord(u) || typeof u.command !== 'string' || u.command.startsWith('-') || typeof u.key !== 'string' || !u.key) return;
     const when = str(u.when) || '';
-    rows.push({ id: `u${index}`, source: 'user', command: u.command, title: title(u.command), key: u.key, when, args: u.args, index, removalIndex: removalOf(u.command, u.key, when, index) });
+    rows.push({ id: `u${index}`, source: 'user', command: u.command, title: title(u.command), key: u.key, when, args: u.args, entry: { index, id: entryId(u) }, removal: removalOf(u.command, u.key, when, index) });
   });
   return rows;
 }
@@ -124,21 +124,22 @@ function entry({ key, command, when, args }: { key: string; command: string; whe
   return out;
 }
 
-function checkEntry(list: readonly unknown[], index: number, command: string): void {
+/** Throws unless the entry the panel showed is still in its place: a command can have several, so its id alone is not enough. */
+function checkEntry(list: readonly unknown[], { index, id }: EntryRef): void {
   const found = list[index];
-  if (!isRecord(found) || found.command !== command) throw new Error('keybindings.json changed outside Personify. The list has been refreshed, please try again.');
+  if (!isRecord(found) || entryId(found) !== id) throw new Error('keybindings.json changed outside Personify. The list has been refreshed, please try again.');
 }
 
 /** The same for two entries that mean the same, whatever the order of their modifiers. */
-export const sameEntryId = (e: JsonObject): string => JSON.stringify([normalizeKey(str(e.key) ?? ''), str(e.command), str(e.when) ?? '', e.args ?? null]);
+export const entryId = (e: JsonObject): string => JSON.stringify([normalizeKey(str(e.key) ?? ''), str(e.command), str(e.when) ?? '', e.args ?? null]);
 
 /** keybindings.json text with each of `entries` appended unless `list` (that text parsed) already has it, and how many were. */
 export function addMissing(text: string, list: readonly unknown[], entries: readonly JsonObject[]): { text: string; added: number } {
-  const existing = new Set(list.flatMap((k) => (isRecord(k) ? [sameEntryId(k)] : [])));
+  const existing = new Set(list.flatMap((k) => (isRecord(k) ? [entryId(k)] : [])));
   let next = text;
   let added = 0;
   for (const kb of entries) {
-    const id = sameEntryId(kb);
+    const id = entryId(kb);
     if (existing.has(id)) continue;
     existing.add(id);
     next = append(next, entry({ key: str(kb.key) ?? '', command: str(kb.command) ?? '', when: str(kb.when) ?? '', args: kb.args }));
@@ -147,22 +148,24 @@ export function addMissing(text: string, list: readonly unknown[], entries: read
   return { text: next, added };
 }
 
-/** keybindings.json text after `change`; `list` is that text parsed. Throws when an indexed entry moved. */
+/** keybindings.json text after `change`; `list` is that text parsed. Throws when the entry to edit is not there any more. */
 export function applyEdit(text: string, list: readonly unknown[], change: KeybindingEdit): string {
   switch (change.op) {
     case 'add':
       return append(text, entry(change));
     case 'update': {
-      checkEntry(list, change.index, change.command);
-      const next = edit(edit(text, [change.index, 'key'], change.key), [change.index, 'when'], change.when || undefined);
-      const found = list[change.index];
+      checkEntry(list, change.entry);
+      const { index } = change.entry;
+      const next = edit(edit(text, [index, 'key'], change.key), [index, 'when'], change.when || undefined);
+      const found = list[index];
       // Untouched arguments keep the user's formatting and comments.
       const same = isRecord(found) && JSON.stringify(found.args) === JSON.stringify(change.args);
-      return same ? next : edit(next, [change.index, 'args'], change.args);
+      return same ? next : edit(next, [index, 'args'], change.args);
     }
     case 'remove':
-      checkEntry(list, change.index, change.command);
-      return removeAt(text, change.index);
+    case 'restore':
+      checkEntry(list, change.entry);
+      return removeAt(text, change.entry.index);
     case 'disableDefault':
       return append(text, entry({ key: change.key, command: `-${change.command}`, when: change.when }));
     // Changing a default = disable the original + add the new one.
@@ -170,8 +173,6 @@ export function applyEdit(text: string, list: readonly unknown[], change: Keybin
       const removal = entry({ key: change.oldKey, command: `-${change.command}`, when: change.oldWhen });
       return append(append(text, removal), entry(change));
     }
-    case 'restore':
-      return applyEdit(text, list, { op: 'remove', index: change.index, command: `-${change.command}` });
     case 'resetCommand': {
       let next = text;
       for (let i = list.length - 1; i >= 0; i--) {

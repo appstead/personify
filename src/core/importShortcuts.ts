@@ -1,7 +1,7 @@
 // The shortcuts of an imported profile, each with what adding it would do, for the user to choose from.
 import { conflictsOf } from './conflicts';
 import { isRecord, str } from './json';
-import { sameEntryId } from './keybindings';
+import { entryId } from './keybindings';
 import { translateKey } from './keys';
 import type { JsonObject } from './json';
 import type { KeySystem } from './keys';
@@ -25,8 +25,8 @@ export function importedEntry(entry: JsonObject, convertTo: KeySystem | null): J
 }
 
 export function importShortcuts({ entries, convertTo, user, rows, title }: ImportArgs): ImportShortcut[] {
-  const present = new Set(user.flatMap((u) => (isRecord(u) ? [sameEntryId(u)] : [])));
-  const active = rows.filter((r) => r.removalIndex === null);
+  const present = new Set(user.flatMap((u) => (isRecord(u) ? [entryId(u)] : [])));
+  const active = rows.filter((r) => r.removal === null);
   const next = entries.map((e) => importedEntry(e, convertTo));
   // Two shortcuts of the file that differ only by Cmd and Ctrl become the same keys.
   const originals = new Map<string, Set<string>>();
@@ -42,7 +42,7 @@ export function importShortcuts({ entries, convertTo, user, rows, title }: Impor
     const command = off ? id.slice(1) : id;
     const when = str(e.when) ?? '';
     const base = { index, key, command, title: title(command), when, off, args: e.args === undefined ? null : JSON.stringify(e.args) };
-    if (present.has(sameEntryId(e))) return { ...base, status: 'present', by: null, suggested: false };
+    if (present.has(entryId(e))) return { ...base, status: 'present', by: null, suggested: false };
     const guess = convertTo !== null && translateKey(str(entries[index]?.key) ?? '', convertTo).unclear;
     if (guess || (originals.get(key)?.size ?? 0) > 1) return { ...base, status: 'unclear', by: null, suggested: false };
     const found = off ? [] : conflictsOf<{ key: string; command: string; when: string; title: string; source: KeybindingRow['source'] }>({ key, command, when, title: '', source: 'user' }, { below: active, above: [] });

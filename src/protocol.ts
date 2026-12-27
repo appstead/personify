@@ -4,7 +4,7 @@ import type { JsonObject } from './core/json';
 import type { ProfileDiff } from './core/profile';
 import type { SetupId, SetupInfo } from './core/setups';
 import type { SnapshotId, SnapshotInfo } from './core/snapshots';
-import type { AppearanceState, CustomRule, CustomizedTheme, ImportShortcut, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
+import type { AppearanceState, CustomRule, CustomizedTheme, EntryRef, ImportShortcut, KeybindingEdit, KeybindingsState, Overrides, Prefs, Scope, SettingValue, SyntaxChange, SyntaxState, Tab, ThemeMode, ThemeProblem, TokenStyle } from './core/types';
 
 export interface PrefsView extends Prefs {
   /** The active color theme. */
@@ -139,6 +139,14 @@ export function parsePrefs(raw: unknown): Prefs {
 }
 
 const index = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+
+function entryRef(raw: unknown): EntryRef | null {
+  if (!isRecord(raw)) return null;
+  const at = index(raw.index);
+  const id = str(raw.id);
+  return at !== null && id !== null ? { index: at, id } : null;
+}
+
 const style = (v: unknown): TokenStyle => (isRecord(v) ? { fg: str(v.fg) || null, fontStyle: str(v.fontStyle) } : { fg: null, fontStyle: null });
 
 function record<T extends SettingValue | null>(raw: unknown, value: (v: unknown) => T): Record<string, T> {
@@ -164,21 +172,21 @@ function keybindingEdit(raw: unknown): KeybindingEdit | null {
   const command = str(raw.command);
   const key = str(raw.key) ?? '';
   const when = str(raw.when) ?? '';
-  const at = index(raw.index);
+  const at = entryRef(raw.entry);
   if (command === null) return null;
   switch (raw.op) {
     case 'add':
       return { op: 'add', command, key, when, args: raw.args };
     case 'update':
-      return at === null ? null : { op: 'update', index: at, command, key, when, args: raw.args };
+      return at === null ? null : { op: 'update', entry: at, command, key, when, args: raw.args };
     case 'remove':
-      return at === null ? null : { op: 'remove', index: at, command };
+      return at === null ? null : { op: 'remove', entry: at, command };
     case 'disableDefault':
       return { op: 'disableDefault', command, key, when };
     case 'replaceDefault':
       return { op: 'replaceDefault', command, oldKey: str(raw.oldKey) ?? '', oldWhen: str(raw.oldWhen) ?? '', key, when, args: raw.args };
     case 'restore':
-      return at === null ? null : { op: 'restore', index: at, command };
+      return at === null ? null : { op: 'restore', entry: at, command };
     case 'resetCommand':
       return { op: 'resetCommand', command };
     default:

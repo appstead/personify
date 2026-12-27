@@ -92,6 +92,13 @@ export interface SyntaxChange {
   readonly style: TokenStyle | null;
 }
 
+/** An entry of keybindings.json as it was when the panel got the list. */
+export interface EntryRef {
+  readonly index: number;
+  /** Its key, command, `when` and arguments (`entryId`): tells whether another entry is at `index` by now. */
+  readonly id: string;
+}
+
 interface RowBase {
   /** Unique within one keybindings message. */
   readonly id: string;
@@ -101,8 +108,8 @@ interface RowBase {
   /** Empty: always. */
   readonly when: string;
   readonly args: unknown;
-  /** Index of the `-command` entry in keybindings.json that switches this shortcut off; null while it is on. */
-  readonly removalIndex: number | null;
+  /** The `-command` entry that switches this shortcut off; null while it is on. */
+  readonly removal: EntryRef | null;
 }
 
 export interface DefaultRow extends RowBase {
@@ -111,8 +118,7 @@ export interface DefaultRow extends RowBase {
 
 export interface UserRow extends RowBase {
   readonly source: 'user';
-  /** Index of the entry in keybindings.json. */
-  readonly index: number;
+  readonly entry: EntryRef;
 }
 
 export type KeybindingRow = DefaultRow | UserRow;
@@ -163,13 +169,13 @@ export interface KeybindingsState {
   readonly profiles: ProfileChoice | null;
 }
 
-/** A change to keybindings.json. Edits by index re-check the command there, in case the file changed meanwhile. */
+/** A change to keybindings.json. Edits of an `entry` check that it is still there, in case the file changed meanwhile. */
 export type KeybindingEdit =
   | { readonly op: 'add'; readonly command: string; readonly key: string; readonly when: string; readonly args: unknown }
-  | { readonly op: 'update'; readonly index: number; readonly command: string; readonly key: string; readonly when: string; readonly args: unknown }
-  | { readonly op: 'remove'; readonly index: number; readonly command: string }
+  | { readonly op: 'update'; readonly entry: EntryRef; readonly command: string; readonly key: string; readonly when: string; readonly args: unknown }
+  | { readonly op: 'remove'; readonly entry: EntryRef; readonly command: string }
   | { readonly op: 'disableDefault'; readonly command: string; readonly key: string; readonly when: string }
   | { readonly op: 'replaceDefault'; readonly command: string; readonly oldKey: string; readonly oldWhen: string; readonly key: string; readonly when: string; readonly args: unknown }
-  /** Removes the `-command` entry at `index`, which brings back the shortcuts it switched off. */
-  | { readonly op: 'restore'; readonly index: number; readonly command: string }
+  /** Removes the `-command` entry, which brings back the shortcuts it switched off. */
+  | { readonly op: 'restore'; readonly entry: EntryRef; readonly command: string }
   | { readonly op: 'resetCommand'; readonly command: string };

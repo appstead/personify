@@ -40,7 +40,7 @@ let cmdListHtml = '';
 
 export function computeKb(kb: KeybindingsState): void {
   // As the host sends them: from the lowest priority to the highest.
-  const rows = kb.rows.map((r): ViewRow => ({ ...r, nk: normalizeKey(r.key), removed: r.removalIndex !== null, conflicts: [] }));
+  const rows = kb.rows.map((r): ViewRow => ({ ...r, nk: normalizeKey(r.key), removed: r.removal !== null, conflicts: [] }));
   const active = rows.filter((r) => !r.removed);
   for (const [row, conflicts] of findConflicts(active)) row.conflicts = conflicts;
   rows.sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
@@ -234,7 +234,7 @@ function saveEdit(): void {
   if (!key) return toast('Press the new shortcut first', 'error');
   // The host confirms the save, or reports why it failed.
   if (row.source === 'unbound') kbOp({ op: 'add', command: row.command, key, when, args: undefined });
-  else if (row.source === 'user') kbOp({ op: 'update', index: row.index, command: row.command, key, when, args: row.args });
+  else if (row.source === 'user') kbOp({ op: 'update', entry: row.entry, command: row.command, key, when, args: row.args });
   else if (key !== row.key || when !== row.when) kbOp({ op: 'replaceDefault', command: row.command, oldKey: row.key, oldWhen: row.when, key, when, args: row.args });
   else toast('Nothing changed');
   endEdit();
@@ -435,6 +435,11 @@ export function wireHotkeys(countsChanged: () => void): void {
     if (!b) return;
     const row = findKbRow(b.dataset.id ?? '');
     if (!row) return;
+    // The list that comes back draws the row again; until then a second click would repeat the change.
+    const once = (edit: KeybindingEdit): void => {
+      if (b instanceof HTMLButtonElement) b.disabled = true;
+      kbOp(edit);
+    };
     switch (b.dataset.kb) {
       case 'edit':
         if (editable(row)) startEdit(row);
@@ -442,14 +447,14 @@ export function wireHotkeys(countsChanged: () => void): void {
       case 'add':
         return openRecorder({ command: row.command, title: row.title, when: row.source === 'unbound' ? '' : row.when, args: row.args, chords: [], row: null });
       case 'remove':
-        if (row.source === 'user') kbOp({ op: 'remove', index: row.index, command: row.command });
-        else if (row.source === 'default') kbOp({ op: 'disableDefault', command: row.command, key: row.key, when: row.when });
+        if (row.source === 'user') once({ op: 'remove', entry: row.entry, command: row.command });
+        else if (row.source === 'default') once({ op: 'disableDefault', command: row.command, key: row.key, when: row.when });
         return;
       case 'restore':
-        if (row.source !== 'unbound' && row.removalIndex !== null) kbOp({ op: 'restore', index: row.removalIndex, command: row.command });
+        if (row.source !== 'unbound' && row.removal !== null) once({ op: 'restore', entry: row.removal, command: row.command });
         return;
       case 'reset':
-        return kbOp({ op: 'resetCommand', command: row.command });
+        return once({ op: 'resetCommand', command: row.command });
     }
   });
 }
@@ -565,7 +570,7 @@ function openRecorder(seed: AddSeed | null): void {
     if (!parsed.ok) return toast(parsed.error, 'error');
     // The host confirms the save, or reports why it failed.
     const row = seed?.row;
-    if (row?.source === 'user') kbOp({ op: 'update', index: row.index, command: cmd, key, when: w, args: parsed.value });
+    if (row?.source === 'user') kbOp({ op: 'update', entry: row.entry, command: cmd, key, when: w, args: parsed.value });
     else if (row?.source === 'default') kbOp({ op: 'replaceDefault', command: cmd, oldKey: row.key, oldWhen: row.when, key, when: w, args: parsed.value });
     else kbOp({ op: 'add', command: cmd, key, when: w, args: parsed.value });
     close();
