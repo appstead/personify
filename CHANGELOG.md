@@ -1,3 +1,14 @@
+## [0.4.0](https://github.com/appstead/personify/compare/personify-v0.3.0...personify-v0.4.0) (2026-12-29)
+
+### Features
+
+* **panel:** new icon, a key with a face ([acd9288](https://github.com/appstead/personify/commit/acd9288bffe5aaafb50232d7696bba7c0efd0fa5))
+
+### Bug Fixes
+
+* **appearance:** keep settings readable in a narrower window ([dcec901](https://github.com/appstead/personify/commit/dcec90189629acae4ab368b2b1f3636a8d700cd1))
+* **syntax:** keep the buttons of the token popover inside it ([bf17eab](https://github.com/appstead/personify/commit/bf17eab3dbfa5f32bb96d49ae13bf136ecb21f62))
+
 ## [0.3.0](https://github.com/appstead/personify/compare/personify-v0.2.0...personify-v0.3.0) (2026-12-27)
 
 ### Features
