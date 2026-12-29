@@ -395,7 +395,7 @@ details.card > summary span { flex: 1; }
 .tok.dim { opacity: 0.55; }
 .tok:hover, .tok.hl { opacity: 1; background: var(--p-accent-soft); outline: 1px solid var(--p-accent); }
 .tok-pop {
-  position: absolute; z-index: 30; width: 320px; padding: 14px 14px 12px; border: 1px solid var(--p-strong); border-radius: 12px;
+  position: absolute; z-index: 30; width: 400px; max-width: calc(100% - 16px); padding: 14px 14px 12px; border: 1px solid var(--p-strong); border-radius: 12px;
   background: var(--p-raised); color: var(--p-fg); box-shadow: 0 12px 32px var(--p-shadow); font-size: 12.5px;
 }
 .tp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -406,8 +406,8 @@ details.card > summary span { flex: 1; }
 .tp-preset { width: 24px; height: 24px; border-radius: 7px; border: 1px solid var(--p-strong); cursor: pointer; padding: 0; }
 .tp-preset.active { outline: 2px solid var(--p-fg); outline-offset: 2px; }
 .tp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.tp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--p-border-soft); }
-.tp-actions { display: flex; gap: 4px; }
+.tp-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--p-border-soft); }
+.tp-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
 .tp-actions .btn { padding: 4px 10px; }
 
 .scope-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-height: 0; }

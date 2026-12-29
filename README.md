@@ -20,7 +20,7 @@ The rail on the left lists every page with how much you changed there; the top b
 
 - **Syntax colors**: JS/TS (including Node.js globals and JSX), Go, Python, HTML, CSS, JSON, YAML and Markdown, about 180 token kinds. Click a token in the sample to style it on the spot: color presets, hex, bold / italic / underline / strikethrough, then **Use in all languages** if you like. **Take from a theme…** copies the syntax colors of another installed theme and leaves yours as it is; the Terminal page does the same for the 16 ANSI colors. **Custom scopes** styles any TextMate scope, with suggestions and the rule shown as chips; **⌖ Inspect token** opens VS Code's scope inspector.
 
-  ![The Syntax colors page: a class clicked in the sample, with presets, a color and font styles to choose from](docs/images/syntax.png)
+  ![The Syntax colors page: a function name clicked in the sample, with presets, a color and font styles to choose from](docs/images/syntax.png)
 
 - **My palette**: every color you have picked and where it is used. Change one and it changes everywhere.
 
