@@ -47,7 +47,7 @@ function renderShell(): void {
   app.innerHTML = `
     <div class="layout">
       <aside class="rail">
-        <div class="brand"><div class="logo">P</div><div class="brand-text"><b>Personify</b><small>Make VS Code yours</small></div></div>
+        <div class="brand"><div class="logo"></div><div class="brand-text"><b>Personify</b><small>Make VS Code yours</small></div></div>
         <div class="nav-label">Customize</div>
         <nav class="nav">
           ${navGroupHtml('hotkeys', [])}

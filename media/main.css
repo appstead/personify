@@ -40,7 +40,6 @@
   --p-paper: #ffffff;
   --p-brand-pink: #ff5c9a;
   --p-brand-amber: #ffb347;
-  --p-brand: linear-gradient(135deg, #7c5cff, var(--p-brand-pink) 55%, var(--p-brand-amber));
   --p-font: var(--vscode-font-family);
   --p-mono: var(--vscode-editor-font-family, monospace);
   --p-radius: 10px;
@@ -83,7 +82,7 @@ button { font: inherit; color: inherit; }
   padding: 18px 12px 12px; background: var(--p-surface); border-right: 1px solid var(--p-border-soft);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; }
-.logo { width: 32px; height: 32px; border-radius: 9px; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 16px; color: var(--p-on-solid); background: var(--p-brand); }
+.logo { width: 34px; height: 34px; flex: none; background: url('icon.svg') center / contain no-repeat; }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-text b { font-size: 15px; font-weight: 650; }
 .brand-text small { font-size: 11px; color: var(--p-muted); }
