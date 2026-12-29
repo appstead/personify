@@ -1,5 +1,7 @@
 # Personify
 
+![The word Personify spelled with keycaps; the O is a violet key with a mustache and a red beret. Make VS Code yours.](docs/images/hero.jpg)
+
 One panel to make VS Code yours: hotkeys, sidebar / editor / terminal look, and syntax colors for JS/TS/Node.js, Go, Python, HTML, CSS, JSON, YAML and Markdown.
 
 Open it with **Personify: Open** (Command Palette) or the **🎨 Personify** button in the status bar.
@@ -9,10 +11,25 @@ Open it with **Personify: Open** (Command Palette) or the **🎨 Personify** but
 The rail on the left lists every page with how much you changed there; the top bar holds **Find anything**, which searches every setting, token and command, **Undo** for your last change (Cmd/Ctrl+Z works too), **Save to** and **Apply to**. The panel takes its colors from your theme, light and high contrast included, and collapses the rail to icons when it is narrow.
 
 - **Hotkeys**: search by command, key or `when`, or press keys to search by shortcut. Filters: changed by me, conflicts, removed, commands without a shortcut. Click a shortcut to record a new one right in its row (chords too); edit or remove defaults, restore them, reset a command. Each shortcut that shares keys with another says which one runs, chords included. **Args…** changes the arguments of a shortcut, or makes it run several commands one after another. With VS Code profiles, choose whose `keybindings.json` to edit.
+
+  ![The Hotkeys page: the shortcuts changed by the user, one of them saying which command it runs instead of](docs/images/hotkeys.png)
+
 - **Appearance**: Sidebar, Editor, Terminal and Window (title bar, status bar, buttons, fields, notifications) with colors (with alpha), font family / size / weight, line height, letter spacing, cursor, ANSI palette and more. A live preview drawn with your theme and your changes shows where each setting lands (hover a setting, or click the preview to find one), and **Changed in …** lists every change with a reset button. A value that is overridden elsewhere says where, and text that is hard to read on its background gets a **Fix**. The font list marks the fonts you do not have. **Color of this project** paints the bars of one workspace, so its window is easy to spot.
+
+  ![The Appearance page: editor fonts and colors next to a live preview and the list of changes](docs/images/appearance.png)
+
 - **Syntax colors**: JS/TS (including Node.js globals and JSX), Go, Python, HTML, CSS, JSON, YAML and Markdown, about 180 token kinds. Click a token in the sample to style it on the spot: color presets, hex, bold / italic / underline / strikethrough, then **Use in all languages** if you like. **Take from a theme…** copies the syntax colors of another installed theme and leaves yours as it is; the Terminal page does the same for the 16 ANSI colors. **Custom scopes** styles any TextMate scope, with suggestions and the rule shown as chips; **⌖ Inspect token** opens VS Code's scope inspector.
+
+  ![The Syntax colors page: a class clicked in the sample, with presets, a color and font styles to choose from](docs/images/syntax.png)
+
 - **My palette**: every color you have picked and where it is used. Change one and it changes everywhere.
+
+  ![My palette: each color with the places it is used in](docs/images/palette.png)
+
 - **Profiles & backup**: **Setups** save your colors, fonts and the VS Code theme under a name; switch with one click or with **Personify: Switch Setup**. **Colors per theme** copies, moves or clears what you keep for one theme. Export a JSON profile; import one after seeing what Merge or Replace would add, change and remove, with shortcuts from another system converted between Cmd and Ctrl. What changes a lot takes a snapshot first (the last ten are kept, and the ones you name), so it can be undone from the **Snapshots** list.
+
+  ![Profiles & backup in a light setup: saved setups, colors per theme and snapshots](docs/images/profiles.png)
+
 
 ## Where settings go
 
